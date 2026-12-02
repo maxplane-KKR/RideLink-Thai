@@ -43,6 +43,22 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+internal fun decodeTftPhoto(context: Context, uri: Uri): Bitmap? =
+    runCatching {
+        val resolver = context.contentResolver
+        val length = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1
+        require(length <= 10_000_000)
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+            val longest = max(info.size.width, info.size.height)
+            if (longest > 1280) {
+                val scale = 1280f / longest
+                decoder.setTargetSize((info.size.width * scale).roundToInt().coerceAtLeast(1),
+                    (info.size.height * scale).roundToInt().coerceAtLeast(1))
+            }
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+    }.getOrNull()
+
 /** พรีวิว 150X เดิมเก็บไว้เพื่อย้อนกลับ แต่ไม่ได้เปิดจากหน้าจอแอปรุ่นปัจจุบัน */
 internal class TftStudio(
     private val activity: AppCompatActivity,
@@ -363,22 +379,7 @@ internal class TftStudio(
     private fun loadPhoto(uri: Uri, remember: Boolean) {
         val revision = ++photoRevision
         activity.lifecycleScope.launch {
-            val bitmap = withContext(Dispatchers.IO) {
-                runCatching {
-                    val resolver = activity.contentResolver
-                    val length = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1
-                    require(length <= 10_000_000)
-                    ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
-                        val longest = max(info.size.width, info.size.height)
-                        if (longest > 1280) {
-                            val scale = 1280f / longest
-                            decoder.setTargetSize((info.size.width * scale).roundToInt().coerceAtLeast(1),
-                                (info.size.height * scale).roundToInt().coerceAtLeast(1))
-                        }
-                        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                    }
-                }.getOrNull()
-            }
+            val bitmap = withContext(Dispatchers.IO) { decodeTftPhoto(activity, uri) }
             if (revision != photoRevision) return@launch
             if (bitmap == null) {
                 if (remember) Toast.makeText(labels, R.string.tft_photo_error, Toast.LENGTH_SHORT).show()

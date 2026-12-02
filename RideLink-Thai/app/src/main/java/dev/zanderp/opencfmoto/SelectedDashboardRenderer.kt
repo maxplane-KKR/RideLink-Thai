@@ -24,6 +24,7 @@ internal object SelectedDashboardRenderer {
     private var liveCanvas: Canvas? = null
     private var staticLayer: Bitmap? = null
     private var staticKey: String? = null
+    private var staticPhoto: DashboardPhoto? = null
 
     private data class Palette(
         val bg: Int, val foreground: Int, val muted: Int, val card: Int,
@@ -50,11 +51,11 @@ internal object SelectedDashboardRenderer {
     @Suppress("UNUSED_PARAMETER")
     fun render(
         width: Int, height: Int, data: LiveDashboardData, settings: LiveDashboardSettings,
-        noDataLabel: String, standalone: Boolean = false,
+        noDataLabel: String, standalone: Boolean = false, photo: DashboardPhoto? = null,
     ): Bitmap {
         require(width > 0 && height > 0)
         if (settings.design.isConcept) {
-            return ConceptDashboardRenderer.render(width, height, data, settings, standalone)
+            return ConceptDashboardRenderer.render(width, height, data, settings, standalone, photo)
         }
         val target: Bitmap
         val canvas: Canvas
@@ -80,7 +81,7 @@ internal object SelectedDashboardRenderer {
         val dx = (width - W * scale) / 2f
         val dy = (height - H * scale) / 2f
         val key = "${settings.design.id}|${settings.light}|${width}x$height|${settings.rpmMax}|${settings.visibleFields.sorted()}"
-        val background = if (standalone || staticLayer == null || staticKey != key) {
+        val background = if (standalone || staticLayer == null || staticKey != key || staticPhoto != photo) {
             if (!standalone) staticLayer?.recycle()
             val layer = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val back = Canvas(layer)
@@ -88,6 +89,7 @@ internal object SelectedDashboardRenderer {
             back.save()
             back.translate(dx, dy)
             back.scale(scale, scale)
+            photo?.draw(back, W, H)
             when (settings.design) {
                 LiveDashboardDesign.SPORT -> drawSportBackground(back, p)
                 LiveDashboardDesign.RACING -> drawRacingBackground(back, p, settings)
@@ -99,6 +101,7 @@ internal object SelectedDashboardRenderer {
             if (!standalone) {
                 staticLayer = layer
                 staticKey = key
+                staticPhoto = photo
             }
             layer
         } else checkNotNull(staticLayer)

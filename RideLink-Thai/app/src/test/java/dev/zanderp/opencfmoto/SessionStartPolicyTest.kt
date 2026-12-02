@@ -7,6 +7,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SessionStartPolicyTest {
+    @Test
+    fun `standby waits for continuous window focus on each reopen`() {
+        assertFalse(SessionStartPolicy.canDialHeadunit(false, -1, 10_000))
+        assertFalse(SessionStartPolicy.canDialHeadunit(false, 10_000, 10_001))
+        assertTrue(SessionStartPolicy.canDialHeadunit(false, 10_000, 11_500))
+        assertFalse(SessionStartPolicy.canDialHeadunit(false, -1, 11_501))
+        assertFalse(SessionStartPolicy.canDialHeadunit(false, 12_000, 12_250))
+        assertTrue(SessionStartPolicy.canDialHeadunit(true, -1, 12_250))
+    }
+
     private fun decide(
         requested: Boolean = true, running: Boolean = true, projecting: Boolean = true,
         receiverReady: Boolean = true, sameConfiguration: Boolean = true,

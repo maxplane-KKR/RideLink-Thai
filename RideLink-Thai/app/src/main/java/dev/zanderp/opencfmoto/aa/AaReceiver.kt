@@ -33,6 +33,7 @@ import kotlin.concurrent.thread
 class AaReceiver(
     private val context: Context,
     private val encoderSurface: Surface,
+    private val canDialHeadunit: () -> Boolean,
     private val log: (String) -> Unit,
 ) {
     companion object {
@@ -509,8 +510,12 @@ class AaReceiver(
                     }
                 }
                 AaConnectAction.DIAL_HEADUNIT_5277 -> {
-                    dialHeadunitOnce()
-                    lastDialAt = SystemClock.elapsedRealtime()
+                    if (canDialHeadunit()) {
+                        dialHeadunitOnce()
+                        lastDialAt = SystemClock.elapsedRealtime()
+                    } else {
+                        waitCoordinator(250L)
+                    }
                 }
             }
         }

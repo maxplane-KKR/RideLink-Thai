@@ -22,8 +22,8 @@ android {
         applicationId = "app.ridelink.thai"
         minSdk = 29
         targetSdk = 34
-        versionCode = 16
-        versionName = "0.2.14"
+        versionCode = 19
+        versionName = "0.2.15"
         manifestPlaceholders["appLabel"] = "@string/app_name"
         buildConfigField("String", "GIT_HASH", "\"ridelink-thai\"")
     }

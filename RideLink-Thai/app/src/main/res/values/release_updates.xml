@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="release_channel">แจ้งเตือนรุ่นใหม่</string>
+    <string name="release_title">RideLink มีรุ่นใหม่</string>
+    <string name="release_body">รุ่น %1$s พร้อมให้ดาวน์โหลด เครื่องนี้ใช้ %2$s · แตะเพื่อดูรายละเอียดบน GitHub</string>
+    <string name="release_preview_title">RideLink · ทดสอบแจ้งเตือนอัปเดต</string>
+    <string name="release_preview_body">จำลองรุ่น %1$s สำหรับเครื่องที่ใช้ %2$s · แตะเพื่อดูรุ่นที่เผยแพร่จริงบน GitHub</string>
+</resources>

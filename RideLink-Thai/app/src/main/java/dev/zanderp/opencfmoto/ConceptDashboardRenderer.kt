@@ -21,6 +21,7 @@ internal object ConceptDashboardRenderer {
     private var liveCanvas: Canvas? = null
     private var background: Bitmap? = null
     private var backgroundKey: String? = null
+    private var backgroundPhoto: DashboardPhoto? = null
 
     private data class Palette(
         val background: Int, val foreground: Int, val muted: Int,
@@ -71,7 +72,7 @@ internal object ConceptDashboardRenderer {
     @Synchronized
     fun render(
         width: Int, height: Int, data: LiveDashboardData,
-        settings: LiveDashboardSettings, standalone: Boolean,
+        settings: LiveDashboardSettings, standalone: Boolean, photo: DashboardPhoto?,
     ): Bitmap {
         require(width > 0 && height > 0 && settings.design.isConcept)
         val target: Bitmap
@@ -97,7 +98,7 @@ internal object ConceptDashboardRenderer {
         val dx = (width - W * scale) / 2f
         val dy = (height - H * scale) / 2f
         val key = "${settings.design.id}|${settings.light}|${width}x$height|${settings.rpmMax}|${settings.visibleFields.sorted()}"
-        val staticImage = if (standalone || background == null || backgroundKey != key) {
+        val staticImage = if (standalone || background == null || backgroundKey != key || backgroundPhoto != photo) {
             if (!standalone) background?.recycle()
             val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val layer = Canvas(image)
@@ -105,12 +106,14 @@ internal object ConceptDashboardRenderer {
             layer.save()
             layer.translate(dx, dy)
             layer.scale(scale, scale)
+            photo?.draw(layer, W, H)
             drawBackground(layer, settings, p)
             slots.forEach { drawCardBackground(layer, it, settings.design, p) }
             layer.restore()
             if (!standalone) {
                 background = image
                 backgroundKey = key
+                backgroundPhoto = photo
             }
             image
         } else checkNotNull(background)

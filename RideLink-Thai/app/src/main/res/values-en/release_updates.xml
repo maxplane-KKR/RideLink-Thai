@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="release_channel">App updates</string>
+    <string name="release_title">RideLink update available</string>
+    <string name="release_body">Version %1$s is available. This device runs %2$s. Tap for release details on GitHub.</string>
+    <string name="release_preview_title">RideLink · Update notification test</string>
+    <string name="release_preview_body">Simulated version %1$s for installed version %2$s. Tap to see published releases on GitHub.</string>
+</resources>

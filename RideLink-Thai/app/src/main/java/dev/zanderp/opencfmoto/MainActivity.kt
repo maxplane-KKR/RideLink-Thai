@@ -226,6 +226,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val dashboardPhotoLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            setTftStudioOpen(true)
+            tftStudio.onDashboardPhotoSelected(uri)
+        }
+    }
+
     private val tftFactoryBackup by lazy { TftFactoryBackup(noBackupFilesDir) }
     private val tftFactoryDownloads by lazy { TftFactoryDownloads(applicationContext, tftFactoryBackup) }
     private var preparingTftFactoryCopy = false
@@ -351,12 +358,24 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
     }
 
+    override fun onRestart() {
+        super.onRestart()
+        // ผู้ใช้อาจเปิด Head Unit จาก Android Auto โดยตรงระหว่างที่ RideLink อยู่เบื้องหลัง
+        if (AaVideoBridge.headunitStatus == ProjectionHarness.HeadunitLinkStatus.HANDSHAKE_FAILED) {
+            recheckHeadunitAfterSettings = true
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         AaSelfMode.foregroundActivityProvider = {
             if (!isFinishing && !isDestroyed) this else null
         }
         headunitUiResumed = true
+        lifecycleScope.launch {
+            ReleaseUpdates.check(applicationContext) { headunitUiResumed && !SessionService.isProjectionRequested }
+        }
+        SessionService.setHeadunitWindowFocused(hasWindowFocus())
         if (voiceAfterPermission) {
             voiceAfterPermission = false
             sendAaAssistant()
@@ -374,8 +393,14 @@ class MainActivity : AppCompatActivity() {
         updateFpsAndPlaceholderUi(AaVideoBridge.currentFps)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        SessionService.setHeadunitWindowFocused(hasFocus && headunitUiResumed)
+    }
+
     override fun onPause() {
         headunitUiResumed = false
+        SessionService.setHeadunitWindowFocused(false)
         AaVideoBridge.voiceMicrophone?.stop()
         if (AaSelfMode.foregroundActivityProvider?.invoke() === this) {
             AaSelfMode.foregroundActivityProvider = null
@@ -672,7 +697,7 @@ class MainActivity : AppCompatActivity() {
 
         btnCheckServer.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            checkServerPort(fromUserClick = true)
+            requestHeadunitCheck()
         }
         btnOpenAaSettings.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -1560,22 +1585,22 @@ class MainActivity : AppCompatActivity() {
     })
 
     private fun openAndroidAutoSettings(): Boolean {
-        try {
-            val intent = Intent("com.google.android.projection.gearhead.SETTINGS").apply {
-                setPackage("com.google.android.projection.gearhead")
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-            startActivity(intent)
-            headunitSettingsVisited = true
-            recheckHeadunitAfterSettings = true
-            return true
-        } catch (_: Exception) {
-            if (!openAndroidAutoAppInfo()) {
-                val intent = Intent(Settings.ACTION_SETTINGS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
+        val gearhead = "com.google.android.projection.gearhead"
+        for (action in listOf(Intent.ACTION_APPLICATION_PREFERENCES, "$gearhead.SETTINGS")) {
+            val intent = Intent(action).setPackage(gearhead).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
                 startActivity(intent)
+                headunitSettingsVisited = true
+                recheckHeadunitAfterSettings = true
+                return true
+            } catch (_: ActivityNotFoundException) {
+                continue
+            } catch (_: SecurityException) {
+                continue
             }
+        }
+        if (!openAndroidAutoAppInfo()) {
+            runCatching { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
         return false
     }
@@ -1681,6 +1706,7 @@ class MainActivity : AppCompatActivity() {
                 onToggleLiveDashboard = ::toggleRideScreenDashboard,
                 onChooseObd = ::chooseLiveObd,
                 onTestObd = { if (!LiveObd.startTest(this)) chooseLiveObd() },
+                onPickDashboardPhoto = { dashboardPhotoLauncher.launch(arrayOf("image/*")) },
             )
             tftStudioContainer.addView(tftStudio.view)
         }
@@ -1942,7 +1968,7 @@ class MainActivity : AppCompatActivity() {
                 icons[i].setColorFilter(activeColor)
                 texts[i].setTextColor(ContextCompat.getColor(this, R.color.text_primary))
             } else {
-                tab.background = null
+                tab.setBackgroundResource(R.drawable.btn_liquid_pill)
                 icons[i].setColorFilter(inactiveColor)
                 texts[i].setTextColor(inactiveColor)
             }

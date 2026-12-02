@@ -11,10 +11,10 @@
 
 <p align="center">
   <a href="https://github.com/maxplane-KKR/RideLink-Thai/releases/latest">
-    <img src="https://img.shields.io/badge/Latest%20Release-v0.2.14-00C853?style=for-the-badge&logo=github&logoColor=white" alt="Latest Release" />
+    <img src="https://img.shields.io/badge/Latest%20Release-v0.2.15-00C853?style=for-the-badge&logo=github&logoColor=white" alt="Latest Release" />
   </a>
-  <a href="https://github.com/maxplane-KKR/RideLink-Thai/releases/download/v0.2.14/RideLink-Thai-v0.2.14.apk">
-    <img src="https://img.shields.io/badge/Download-APK%20(v0.2.14)-2962FF?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
+  <a href="https://github.com/maxplane-KKR/RideLink-Thai/releases/download/v0.2.15/RideLink-Thai-v0.2.15.apk">
+    <img src="https://img.shields.io/badge/Download-APK%20(v0.2.15)-2962FF?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
   </a>
 </p>
 
@@ -36,19 +36,21 @@
 
 Download the pre-compiled Android package (`.apk`) directly to your phone:
 
-* 📱 **[Download RideLink-Thai-v0.2.14.apk](https://github.com/maxplane-KKR/RideLink-Thai/releases/download/v0.2.14/RideLink-Thai-v0.2.14.apk)** — Android 10 or later
+* 📱 **[Download RideLink-Thai-v0.2.15.apk](https://github.com/maxplane-KKR/RideLink-Thai/releases/download/v0.2.15/RideLink-Thai-v0.2.15.apk)** — Android 10 or later
 * 📦 **[All Release Versions on GitHub Releases](https://github.com/maxplane-KKR/RideLink-Thai/releases)**
 * 🌐 **[Interactive Preview & Recommended OBD2 Adapters](https://ridelink-th.pages.dev/en/)**
 
-### What's New in `v0.2.14` (`versionCode 16`)
+### What's new in `v0.2.15` (`versionCode 19`)
 
-* **Automatic Head Unit check.** Open RideLink and wait for the Android Auto handshake. The status distinguishes a reachable server from a verified connection and offers help on tap.
-* **OBD2 connection recovery.** The app waits until the first frame is sent to the motorcycle, keeps the Bluetooth link open while waiting for the ECU, and retries the adapter sooner if its link drops. On-bike validation of this build is pending.
-* **Send reports in one step.** Submit the report from the form or expand its details first. Reports can include a summary of the previous attempt and selected OBD2 events.
+* All 14 live dashboards can use a different photo, crop and strength. Existing Horizon backgrounds carry over.
+* The live dashboard card now has four 3D controls. Customize dashboard contains layout, theme, background, fields and scales. Bike and OBD contains model, adapter and connection test.
+* Head Unit standby waits for the RideLink window to settle. Swiping the app away closes standby. Reopening the demo was verified through the first video frame with Android Auto still running.
+* QR-based Wi-Fi Direct pairing and additional Zontes model hints retain the 150X profile. Screen dimensions reported by the bike take priority.
+* On app open, RideLink checks stable GitHub Releases. A newer release triggers a notification with the round RideLink logo and a link to release details. Allow notifications on Android 13 and later.
 
-SHA-256: `bf777b4b99439638a6c136f00bc9cc45a941f114e829e90b16a0729e87ac8add`
+SHA-256: `8ae5e9b1716fab2a1339b70037dbdbb9c9f6221e601bbb0c417e18b8e3c5a79a`
 
-**Updating.** Users on `0.2.11` through `0.2.13` can install `0.2.14` directly over the existing app with the same signing key. Users on `0.2.9` must uninstall the old version first because it used a different signing key. Uninstalling may remove app data and settings.
+**Updating.** Users on `0.2.11` through `0.2.14` can install `0.2.15` directly over the existing app with the same signing key. Users on `0.2.9` must uninstall the old version first because it used a different signing key. Uninstalling may remove app data and settings.
 
 ---
 

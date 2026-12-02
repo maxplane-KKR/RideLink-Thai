@@ -3,16 +3,23 @@ package dev.zanderp.opencfmoto
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatButton
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
@@ -24,6 +31,7 @@ internal class LiveDashboardStudio(
     private val onToggleLiveDashboard: () -> Unit,
     private val onChooseObd: () -> Unit,
     private val onTestObd: () -> Unit,
+    private val onPickDashboardPhoto: () -> Unit,
 ) {
     val view = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
@@ -45,33 +53,57 @@ internal class LiveDashboardStudio(
     private val obdStatus = label(R.string.ridescreen_obd_idle, 13f)
     private val obdInventory = label(R.string.ridescreen_obd_inventory_none, 13f)
     private val toggleLiveButton = button(R.string.ridescreen_live_open, onToggleLiveDashboard)
+    private val photoButton = button(R.string.ridescreen_horizon_photo, ::chooseDashboardPhotoAction)
+    private var photoBusy = false
+    private var expandedGroup: ActionGroup? = null
 
     init {
+        val customize = ActionGroup(R.string.ridescreen_live_customize_group) {
+            addButtonRow(
+                button(R.string.ridescreen_live_choose_style, ::chooseLiveDesign),
+                button(R.string.ridescreen_live_choose_theme, ::chooseLiveTheme),
+            )
+            addView(photoButton, LinearLayout.LayoutParams(-1, -2))
+            addButtonRow(
+                button(R.string.ridescreen_live_choose_fields, ::chooseLiveFields),
+                button(R.string.ridescreen_live_choose_scale, ::chooseLiveScale),
+            )
+        }
+        val vehicle = ActionGroup(R.string.ridescreen_live_vehicle_group) {
+            addView(button(R.string.ridescreen_choose_bike, onChooseBikeModel))
+            addView(label(R.string.ridescreen_auto_model_hint, 13f))
+            addButtonRow(
+                button(R.string.ridescreen_obd_choose, onChooseObd),
+                button(R.string.ridescreen_obd_test, onTestObd),
+            )
+        }
+        val returnToBike = button(R.string.ridescreen_return_to_vehicle, onFactoryRestore).apply {
+            setBackgroundResource(R.drawable.btn_liquid_ruby)
+        }
+
         view.addView(label(R.string.ridescreen_live_style_title, 20f))
-        row(button(R.string.ridescreen_choose_bike, onChooseBikeModel), toggleLiveButton)
+        view.addButtonRow(toggleLiveButton, returnToBike)
         view.addView(liveStatus)
-        row(button(R.string.ridescreen_obd_choose, onChooseObd), button(R.string.ridescreen_obd_test, onTestObd))
+        view.addView(factoryCopyStatus)
         view.addView(obdStatus)
         view.addView(obdInventory)
-        view.addView(label(R.string.ridescreen_auto_model_hint, 13f))
-        view.addView(label(R.string.ridescreen_live_explanation, 13f))
-        view.addView(label(R.string.ridescreen_live_unknown, 13f))
         view.addView(label(R.string.ridescreen_live_style_hint, 13f).apply { setPadding(0, dp(8), 0, 0) })
         view.addView(liveStyleStatus)
         view.addView(livePreview, LinearLayout.LayoutParams(-1, dp(165)))
-        row(R.string.ridescreen_live_choose_style, ::chooseLiveDesign,
-            R.string.ridescreen_live_choose_theme, ::chooseLiveTheme)
-        row(R.string.ridescreen_live_choose_fields, ::chooseLiveFields,
-            R.string.ridescreen_live_choose_scale, ::chooseLiveScale)
-        view.addView(button(R.string.ridescreen_return_to_vehicle, onFactoryRestore).apply {
-            setBackgroundResource(R.drawable.btn_liquid_ruby)
-        })
+        view.addButtonRow(customize.header, vehicle.header)
+        view.addView(customize.panel)
+        view.addView(vehicle.panel)
+        view.addView(label(R.string.ridescreen_live_explanation, 13f))
+        view.addView(label(R.string.ridescreen_live_unknown, 13f))
         view.addView(label(R.string.ridescreen_return_to_vehicle_hint, 13f))
-        view.addView(factoryCopyStatus)
         setLiveActive(RideScreenLiveDashboard.active)
         setObdStatus(LiveObd.status.value)
         setObdInventory(LiveObd.inventory.value)
+        DashboardPhotoStore.select(activity, liveSettings.design)
         refreshLivePreview()
+        activity.lifecycleScope.launch {
+            DashboardPhotoStore.selection.collect { refreshLivePreview() }
+        }
     }
 
     fun setFactoryCopyStatus(resource: Int) = factoryCopyStatus.setText(resource)
@@ -126,13 +158,20 @@ internal class LiveDashboardStudio(
         liveStatus.setTextColor(ContextCompat.getColor(labels, state.statusColor))
     }
 
+    private fun updatePhotoButton() {
+        val selection = DashboardPhotoStore.selection.value
+        photoButton.isEnabled = !photoBusy && selection?.let { it.design == liveSettings.design && it.ready } == true
+    }
+
     private fun refreshLivePreview() {
+        updatePhotoButton()
         val theme = if (liveSettings.light) R.string.ridescreen_live_light else R.string.ridescreen_live_dark
         liveStyleStatus.text = labels.getString(R.string.ridescreen_live_style_selected,
             liveSettings.design.label, labels.getString(theme))
         val image = SelectedDashboardRenderer.render(
             400, 184, LiveDashboardData(clockText = DashboardClock.formatNow()), liveSettings,
             labels.getString(R.string.ridescreen_live_no_vehicle_data), standalone = true,
+            photo = DashboardPhotoStore.photoFor(liveSettings.design),
         )
         livePreview.setImageBitmap(image)
     }
@@ -140,8 +179,67 @@ internal class LiveDashboardStudio(
     private fun setLiveSettings(value: LiveDashboardSettings) {
         liveSettings = value
         prefs.writeLiveDashboardSettings(value)
-        RideScreenLiveDashboard.updateSettings(value)
+        RideScreenLiveDashboard.updateSettings(activity, value)
         refreshLivePreview()
+    }
+
+    fun onDashboardPhotoSelected(uri: Uri) {
+        val settings = liveSettings
+        activity.lifecycleScope.launch {
+            photoBusy = true
+            updatePhotoButton()
+            try {
+                val bitmap = withContext(Dispatchers.IO) { decodeTftPhoto(activity, uri) }
+                if (bitmap == null) {
+                    Toast.makeText(activity, R.string.tft_photo_error, Toast.LENGTH_SHORT).show()
+                } else {
+                    editDashboardPhoto(settings, DashboardPhoto(bitmap))
+                }
+            } finally {
+                photoBusy = false
+                updatePhotoButton()
+            }
+        }
+    }
+
+    private fun chooseDashboardPhotoAction() {
+        val settings = liveSettings
+        val photo = DashboardPhotoStore.photoFor(settings.design)
+        if (photo == null) {
+            onPickDashboardPhoto()
+            return
+        }
+        val options = intArrayOf(
+            R.string.ridescreen_horizon_photo_pick, R.string.ridescreen_horizon_photo_edit, R.string.tft_remove_photo,
+        )
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.ridescreen_horizon_photo)
+            .setItems(options.map(labels::getString).toTypedArray()) { _, option ->
+                when (option) {
+                    0 -> onPickDashboardPhoto()
+                    1 -> editDashboardPhoto(settings, photo)
+                    2 -> saveDashboardPhoto(settings.design, null)
+                }
+            }
+            .setNegativeButton(R.string.tft_cancel, null).show()
+    }
+
+    private fun editDashboardPhoto(settings: LiveDashboardSettings, photo: DashboardPhoto) {
+        showDashboardPhotoEditor(activity, settings, photo) { saveDashboardPhoto(settings.design, it) }
+    }
+
+    private fun saveDashboardPhoto(design: LiveDashboardDesign, photo: DashboardPhoto?) {
+        activity.lifecycleScope.launch {
+            photoBusy = true
+            updatePhotoButton()
+            try {
+                val saved = withContext(Dispatchers.IO) { DashboardPhotoStore.save(activity, design, photo) }
+                if (!saved) Toast.makeText(activity, R.string.ridescreen_horizon_photo_save_error, Toast.LENGTH_SHORT).show()
+            } finally {
+                photoBusy = false
+                updatePhotoButton()
+            }
+        }
     }
 
     private fun chooseLiveDesign() {
@@ -210,9 +308,10 @@ internal class LiveDashboardStudio(
         designs.forEachIndexed { index, design ->
             worker.execute {
                 if (Thread.currentThread().isInterrupted) return@execute
+                val photo = DashboardPhotoStore.photoForPreview(activity.applicationContext, design)
                 val image = SelectedDashboardRenderer.render(
                     320, 147, LiveDashboardData(clockText = DashboardClock.formatNow()), settings.copy(design = design),
-                    labels.getString(R.string.ridescreen_live_no_vehicle_data), standalone = true,
+                    labels.getString(R.string.ridescreen_live_no_vehicle_data), standalone = true, photo = photo,
                 )
                 activity.runOnUiThread {
                     if (dialog.isShowing) thumbnails[index].setImageBitmap(image) else image.recycle()
@@ -293,12 +392,37 @@ internal class LiveDashboardStudio(
         setOnClickListener { action() }
     }
 
-    private fun row(left: Int, leftAction: () -> Unit, right: Int, rightAction: () -> Unit) {
-        row(button(left, leftAction), button(right, rightAction))
+    private inner class ActionGroup(title: Int, addActions: LinearLayout.() -> Unit) {
+        private val name = labels.getString(title)
+        val panel = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPaddingRelative(dp(8), dp(4), dp(8), 0)
+            addActions()
+        }
+        val header = button(title, ::toggle).apply { contentDescription = name }
+
+        init {
+            setExpanded(false)
+        }
+
+        private fun toggle() {
+            val wasExpanded = expandedGroup === this
+            expandedGroup?.setExpanded(false)
+            expandedGroup = if (wasExpanded) null else this
+            if (!wasExpanded) setExpanded(true)
+        }
+
+        private fun setExpanded(expanded: Boolean) {
+            panel.visibility = if (expanded) View.VISIBLE else View.GONE
+            val arrow = if (expanded) "▴" else "▾"
+            header.text = labels.getString(R.string.ridescreen_live_group_label, name, arrow)
+            val state = if (expanded) R.string.ridescreen_live_group_expanded else R.string.ridescreen_live_group_collapsed
+            ViewCompat.setStateDescription(header, labels.getString(state))
+        }
     }
 
-    private fun row(left: AppCompatButton, right: AppCompatButton) {
-        view.addView(LinearLayout(activity).apply {
+    private fun LinearLayout.addButtonRow(left: AppCompatButton, right: AppCompatButton) {
+        addView(LinearLayout(activity).apply {
             isBaselineAligned = false
             addView(left, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
             addView(right, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {

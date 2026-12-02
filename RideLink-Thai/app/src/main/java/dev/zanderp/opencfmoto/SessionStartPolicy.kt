@@ -19,6 +19,12 @@ internal object SessionStartPolicy {
     @Suppress("UNUSED_PARAMETER")
     fun keepHeadunitAfterSyncStop(projecting: Boolean, verifiedHeadunitLive: Boolean): Boolean = false
 
+    // ให้ Launcher จบการสลับหน้าต่างก่อนที่ Android Auto จะเรียกหน้าตั้งต้นของการฉาย
+    private const val STANDBY_FOCUS_SETTLE_MS = 1_500L
+
+    fun canDialHeadunit(projecting: Boolean, focusedSince: Long, now: Long): Boolean =
+        projecting || (focusedSince >= 0L && now - focusedSince >= STANDBY_FOCUS_SETTLE_MS)
+
     fun stopHiddenStandby(running: Boolean, projecting: Boolean, appVisible: Boolean): Boolean =
         running && !projecting && !appVisible
 

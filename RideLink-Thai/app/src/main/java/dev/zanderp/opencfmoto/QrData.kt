@@ -37,6 +37,7 @@ data class QrData(
 ) {
     val supportsAp: Boolean get() = (action and 1) != 0 || (action and 2) != 0
     val supportsP2p: Boolean get() = (action and 8) != 0
+    val requiresP2p: Boolean get() = supportsP2p && !supportsAp
     /** Bit7 / empty SoftAP creds — rider enables Android hotspot; dash joins the phone. */
     val supportsPhoneHotspot: Boolean
         get() = (action and 128) != 0 || (ssid.isBlank() && !mac.isNullOrBlank())

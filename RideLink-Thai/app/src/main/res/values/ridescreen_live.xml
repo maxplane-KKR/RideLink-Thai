@@ -16,6 +16,11 @@
     <string name="ridescreen_live_style_hint">เลือกแบบที่ส่งไปจอรถ ภาพตัวอย่างด้านล่างยังไม่มีข้อมูลจริงจากรถ</string>
     <string name="ridescreen_live_style_selected">แบบ %1$s · %2$s</string>
     <string name="ridescreen_live_style_preview">ตัวอย่างหน้าปัดสดสำหรับจอรถ</string>
+    <string name="ridescreen_live_customize_group">ปรับหน้าปัด</string>
+    <string name="ridescreen_live_vehicle_group">รถและ OBD</string>
+    <string name="ridescreen_live_group_label" translatable="false">%1$s %2$s</string>
+    <string name="ridescreen_live_group_expanded">ขยายแล้ว</string>
+    <string name="ridescreen_live_group_collapsed">ยุบแล้ว</string>
     <string name="ridescreen_live_choose_style">เลือกรูปแบบสด</string>
     <string name="ridescreen_live_choose_theme">เลือกกลางวัน / กลางคืน</string>
     <string name="ridescreen_live_choose_fields">เลือกข้อมูลที่แสดง</string>
@@ -57,4 +62,10 @@
     <string name="ridescreen_obd_inventory">ECU แจ้งว่ารองรับ %1$d PID มาตรฐาน\nรหัส %2$s</string>
     <string name="ridescreen_obd_inventory_none">ECU ไม่ตอบรายการ PID มาตรฐาน (0100)</string>
     <string name="ridescreen_obd_inventory_partial">รายการไม่ครบ ECU ไม่ตอบเมื่อขอช่วง %1$s</string>
+    <string name="ridescreen_horizon_photo">เปลี่ยนรูปพื้นหลัง</string>
+    <string name="ridescreen_horizon_photo_pick">เลือกรูปจากมือถือ</string>
+    <string name="ridescreen_horizon_photo_edit">ปรับรูป</string>
+    <string name="ridescreen_horizon_photo_apply">ใช้รูปนี้</string>
+    <string name="ridescreen_horizon_photo_save_error">บันทึกรูปพื้นหลังไม่ได้</string>
+    <string name="ridescreen_wifi_direct_failed">เชื่อม Wi‑Fi Direct กับรถไม่ได้ เปิดหน้า QR บนจอรถแล้วลองใหม่</string>
 </resources>

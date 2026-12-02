@@ -56,7 +56,7 @@ internal object RideScreenLiveDashboard {
             attempt.event(LiveDashboardEvent.PIPELINE_MISSING)
             return false
         }
-        updateSettings(context.getSharedPreferences("tft_studio", Context.MODE_PRIVATE).readLiveDashboardSettings())
+        updateSettings(context, context.getSharedPreferences("tft_studio", Context.MODE_PRIVATE).readLiveDashboardSettings())
         val app = context.applicationContext
         val fine = app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         logAttempt = attempt
@@ -103,7 +103,8 @@ internal object RideScreenLiveDashboard {
         }
     }
 
-    fun updateSettings(value: LiveDashboardSettings) {
+    fun updateSettings(context: Context, value: LiveDashboardSettings) {
+        DashboardPhotoStore.select(context, value.design)
         val next = value.copy(visibleFields = value.visibleFields.toSet())
         if (active && settings != next) logAttempt?.settingsChanged(next)
         settings = next
@@ -116,6 +117,7 @@ internal object RideScreenLiveDashboard {
     private fun liveFrameBuilder(context: Context, attempt: LiveDashboardLogAttempt): (Int, Int) -> Bitmap? {
         var lastData: LiveDashboardData? = null
         var lastSettings: LiveDashboardSettings? = null
+        var lastPhoto: DashboardPhoto? = null
         var lastBitmap: Bitmap? = null
         return build@{ width, height ->
             if (!active || width <= 0 || height <= 0) return@build null
@@ -126,16 +128,18 @@ internal object RideScreenLiveDashboard {
             val vehicleData = if (now - obd.receivedAt in 0..5_000L) obd.sample.applyTo(gps, now) else gps
             val data = vehicleData.copy(clockText = DashboardClock.formatNow())
             val config = settings
+            val photo = DashboardPhotoStore.photoFor(config.design)
             val cached = lastBitmap
             if (cached != null && cached.width == width && cached.height == height &&
-                lastData == data && lastSettings == config) return@build cached
+                lastData == data && lastSettings == config && lastPhoto == photo) return@build cached
 
             val bitmap = SelectedDashboardRenderer.render(
                 width, height, data, config,
-                context.getString(R.string.ridescreen_live_no_vehicle_data),
+                context.getString(R.string.ridescreen_live_no_vehicle_data), photo = photo,
             )
             lastData = data
             lastSettings = config
+            lastPhoto = photo
             lastBitmap = bitmap
             attempt.bitmap(width, height, data.speedFromGps)
             bitmap

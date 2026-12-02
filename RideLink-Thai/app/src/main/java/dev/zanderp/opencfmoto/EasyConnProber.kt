@@ -847,25 +847,25 @@ class EasyConnProber(
                 }
                 val (rw, rh) = handshake.profile.roundCaptureDimensions(w, h)
                 TftDiagnostics.recordProjectionCanvas(w, h, fps, rw, rh)
-                negW = rw
-                negH = rh
-                // If Android Auto is the source (shared pipeline), size its encoder + letterbox
-                // compositor to this bike canvas now — before the bike starts pulling frames (112/114).
                 videoConfigLock.lock()
                 try {
                     if (!running) return
-                    AaVideoBridge.pipeline?.configureBikeCanvas(negW, negH)
+                    negW = rw
+                    negH = rh
+                    // Reply before starting the encoder so the dash can open its data link and request the time.
+                    // RLY_RV_CONFIG_CAPTURE (17): encoder(i32) | width&~15(s16) | height&~15(s16) | ext(byte)
+                    val encoder = if (wantEncoder == 0) 2 else wantEncoder
+                    val rly = ByteBuffer.allocate(9).order(ByteOrder.LITTLE_ENDIAN)
+                    rly.putInt(0, encoder)
+                    rly.putShort(4, rw.toShort())
+                    rly.putShort(6, rh.toShort())
+                    rly.put(8, supportExtend)
+                    sendReqBase(out, 17, rly.array())
+                    log("[$tag] → RLY_CONFIG_CAPTURE(17) encoder=$encoder w=$rw h=$rh")
+                    if (running) AaVideoBridge.pipeline?.configureBikeCanvas(rw, rh)
                 } finally {
                     videoConfigLock.unlock()
                 }
-                // RLY_RV_CONFIG_CAPTURE (17): encoder(i32) | width&~15(s16) | height&~15(s16) | ext(byte)
-                val rly = ByteBuffer.allocate(9).order(ByteOrder.LITTLE_ENDIAN)
-                rly.putInt(0, if (wantEncoder == 0) 2 else wantEncoder)
-                rly.putShort(4, negW.toShort())
-                rly.putShort(6, negH.toShort())
-                rly.put(8, supportExtend)
-                log("[$tag] → RLY_CONFIG_CAPTURE(17) encoder=${if (wantEncoder==0) 2 else wantEncoder} w=$negW h=$negH")
-                sendReqBase(out, 17, rly.array())
             }
             48 -> { // REQ_GET_VERSION → 49 (two LE ints: version, subVersion=1) per ctrl thread
                 log("[$tag] REQ_GET_VERSION → RLY 49")

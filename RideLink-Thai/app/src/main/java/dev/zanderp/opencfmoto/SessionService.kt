@@ -48,6 +48,13 @@ class SessionService : Service() {
             private set
 
         // Activity และ Service ใช้ main thread เดียวกัน ไม่เก็บ Activity ไว้ใน Service
+        @Volatile private var windowFocusedSince = -1L
+
+        internal fun setHeadunitWindowFocused(focused: Boolean) {
+            if (!focused) windowFocusedSince = -1L
+            else if (windowFocusedSince < 0) windowFocusedSince = SystemClock.elapsedRealtime()
+        }
+
         private var visibleActivities = 0
         private var activeService: SessionService? = null
         private var standbyStoppedInBackground = false
@@ -92,6 +99,10 @@ class SessionService : Service() {
     private var prober: EasyConnProber? = null
     private var bikeNetwork: Network? = null
     private var proberActiveNetwork: Network? = null
+    private data class DirectBikeLink(val bindIp: java.net.Inet4Address, val gateway: java.net.Inet4Address)
+    private var usingDirectWifi = false
+    private var directBikeLink: DirectBikeLink? = null
+    private var proberDirectLink: DirectBikeLink? = null
     private var bikeConnectionStartedAtElapsed: Long? = null
     private var sessionGeneration: Int = 0
     private var proberGeneration = 0
@@ -398,6 +409,9 @@ class SessionService : Service() {
                 receiver = AaReceiver(
                     context = this,
                     encoderSurface = decoderSurface,
+                    canDialHeadunit = {
+                        SessionStartPolicy.canDialHeadunit(isProjectionRequested, windowFocusedSince, SystemClock.elapsedRealtime())
+                    },
                     log = { LogBus.log("[AA] $it") }
                 ).apply {
                     allowSelfModeRecovery = projectionRequested
@@ -493,6 +507,11 @@ class SessionService : Service() {
         try {
             if (qr != null) {
                 TftDiagnostics.markConnectionStartup(ConnectionStartupStage.WIFI_REQUESTED)
+                usingDirectWifi = qr.requiresP2p
+                if (usingDirectWifi) {
+                    joinDirectBike(qr, attempt)
+                    return
+                }
                 BikeWifi.reuseOrJoin(
                     context = this,
                     ssid = qr.ssid,
@@ -545,6 +564,42 @@ class SessionService : Service() {
         }
     }
 
+    private fun joinDirectBike(qr: QrData, attempt: BikeProjectionCallbacks.Attempt) {
+        if (!bikeCallbacks.isCurrent(attempt) || !isRunning || !isProjectionRequested) return
+        ConnectionState.set(Phase.WAITING_FOR_BIKE, R.string.conn_detail_wifi_searching)
+        BikeWifiP2p.connect(
+            context = this,
+            qr = qr,
+            onConnected = { bindIp, gateway ->
+                bikeCallbacks.dispatch(attempt) {
+                    directBikeLink = DirectBikeLink(bindIp, gateway)
+                    TftDiagnostics.markConnectionStartup(ConnectionStartupStage.WIFI_AVAILABLE)
+                    ConnectionState.set(Phase.PXC_CONNECTING, "")
+                    maybeHandoffToPxc(attempt)
+                }
+            },
+            onFailed = {
+                bikeCallbacks.dispatch(attempt) {
+                    bikeCallbacks.cancelRetry()
+                    BikeWifiP2p.stop { line -> LogBus.log(line) }
+                    ConnectionState.set(Phase.ERROR, R.string.ridescreen_wifi_direct_failed)
+                }
+            },
+            onLost = {
+                bikeCallbacks.dispatch(attempt) {
+                    directBikeLink = null
+                    proberDirectLink = null
+                    try { prober?.stop() } catch (_: Exception) {}
+                    prober = null
+                    ConnectionState.set(Phase.RECONNECTING, R.string.wifi_auto_retry)
+                    bikeCallbacks.cancelRetry()
+                    bikeCallbacks.scheduleRetry(attempt, 1500L) { joinDirectBike(qr, attempt) }
+                }
+            },
+            log = { LogBus.log(it) },
+        )
+    }
+
     /**
      * Consults [ProjectionHarness.evaluatePxcHandoff] before calling [startProber] so `127.0.0.1`
      * loopback AA startup is never severed by an instant pre-approved Wi-Fi join on 2nd+ connects.
@@ -554,7 +609,7 @@ class SessionService : Service() {
         val bikeStartedAt = bikeConnectionStartedAtElapsed ?: return
 
         // If bikeNetwork is null and no specifier picker/request is in flight, poll active Wi-Fi
-        if (bikeNetwork == null && !BikeWifi.hasActiveSpecifierWait()) {
+        if (!usingDirectWifi && bikeNetwork == null && !BikeWifi.hasActiveSpecifierWait()) {
             val savedBike = BikeMemory.selected(this)
             val detected = findActiveBikeNetwork(savedBike?.qr?.ssid)
             if (detected != null) {
@@ -564,15 +619,19 @@ class SessionService : Service() {
         }
 
         val net = bikeNetwork
+        val direct = directBikeLink
+        if (usingDirectWifi && direct == null) return
+        val linkReady = net != null || direct != null
         // PXC ต้องรอ Head Unit/AA พร้อมก่อน (Wi-Fi อาจมาก่อนได้)
-        if (net != null && !AaVideoBridge.headunitSessionLive && !AaVideoBridge.aaSessionLive) {
+        if (linkReady && !AaVideoBridge.headunitSessionLive && !AaVideoBridge.aaSessionLive) {
             bikeCallbacks.scheduleRetry(attempt, 500L) { maybeHandoffToPxc(attempt) }
             return
         }
         val elapsed = SystemClock.elapsedRealtime() - bikeStartedAt
         val decision = ProjectionHarness.evaluatePxcHandoff(
-            hasBikeNetwork = net != null,
-            proberActiveOnSameNetwork = net != null && net == proberActiveNetwork && prober?.isRunning == true,
+            hasBikeNetwork = linkReady,
+            proberActiveOnSameNetwork = linkReady && net == proberActiveNetwork &&
+                direct == proberDirectLink && prober?.isRunning == true,
             aaSteadyOrDecoding = AaVideoBridge.aaDecoding || AaVideoBridge.currentFps > 0,
             elapsedSinceSessionStartMs = elapsed,
             headunitSessionLive = AaVideoBridge.headunitSessionLive,
@@ -582,8 +641,9 @@ class SessionService : Service() {
             ProjectionHarness.HandoffDecision.START_PXC_NOW -> {
                 bikeCallbacks.cancelRetry()
                 proberActiveNetwork = net
+                proberDirectLink = direct
                 TftDiagnostics.markConnectionStartup(ConnectionStartupStage.PXC_STARTED)
-                startProber(net, attempt)
+                startProber(net, direct, attempt)
             }
             ProjectionHarness.HandoffDecision.DEFER_FOR_AA_LOOPBACK -> {
                 val remain = (ProjectionHarness.LOOPBACK_GRACE_MS - elapsed).coerceAtLeast(250L)
@@ -600,7 +660,7 @@ class SessionService : Service() {
         }
     }
 
-    private fun startProber(network: Network?, attempt: BikeProjectionCallbacks.Attempt) {
+    private fun startProber(network: Network?, direct: DirectBikeLink?, attempt: BikeProjectionCallbacks.Attempt) {
         val generation = ++proberGeneration
         try {
             prober?.stop()
@@ -614,10 +674,11 @@ class SessionService : Service() {
                 log = { LogBus.log("[PXC] $it") },
             )
             prober = p
-            p.start(network)
+            p.start(network, gatewayOverride = direct?.gateway, bindIpOverride = direct?.bindIp)
             if (!p.isRunning && ConnectionState.phase != Phase.ERROR) {
                 prober = null
                 proberActiveNetwork = null
+                proberDirectLink = null
                 bikeCallbacks.scheduleRetry(attempt, 1_000L) {
                     if (ConnectionState.phase != Phase.ERROR) {
                         maybeHandoffToPxc(attempt)
@@ -635,6 +696,9 @@ class SessionService : Service() {
         bikeCallbacks.end()
         TftDiagnostics.stopConnectionStartup()
         proberActiveNetwork = null
+        proberDirectLink = null
+        directBikeLink = null
+        usingDirectWifi = false
         bikeConnectionStartedAtElapsed = null
         try { prober?.stop() } catch (_: Exception) {}
         prober = null
@@ -652,6 +716,9 @@ class SessionService : Service() {
         TftDiagnostics.stopConnectionStartup()
         bikeNetwork = null
         proberActiveNetwork = null
+        proberDirectLink = null
+        directBikeLink = null
+        usingDirectWifi = false
         bikeConnectionStartedAtElapsed = null
 
         val stoppedProber = prober
@@ -777,6 +844,11 @@ class SessionService : Service() {
     private fun updateNotification(statusText: String) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(NOTIFICATION_ID, buildNotification(statusText))
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (isRunning && !isProjectionRequested) stopSession()
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {

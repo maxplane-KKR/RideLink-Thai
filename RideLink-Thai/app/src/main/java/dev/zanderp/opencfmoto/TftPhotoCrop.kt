@@ -7,19 +7,25 @@ import kotlin.math.min
 internal data class TftPhotoCrop(val x: Float = .5f, val y: Float = .5f, val zoom: Float = 1f) {
     data class Frame(val left: Float, val top: Float, val width: Float, val height: Float)
 
-    fun frame(imageWidth: Int, imageHeight: Int, fill: Boolean): Frame {
-        val scaleX = WIDTH / imageWidth
-        val scaleY = HEIGHT / imageHeight
+    fun frame(
+        imageWidth: Int, imageHeight: Int, fill: Boolean,
+        canvasWidth: Float = WIDTH, canvasHeight: Float = HEIGHT,
+    ): Frame {
+        val scaleX = canvasWidth / imageWidth
+        val scaleY = canvasHeight / imageHeight
         val scale = if (fill) max(scaleX, scaleY) * zoom else min(scaleX, scaleY)
         val width = imageWidth * scale
         val height = imageHeight * scale
-        return Frame((WIDTH - width) * x, (HEIGHT - height) * y, width, height)
+        return Frame((canvasWidth - width) * x, (canvasHeight - height) * y, width, height)
     }
 
-    fun drag(dx: Float, dy: Float, imageWidth: Int, imageHeight: Int): TftPhotoCrop {
-        val frame = frame(imageWidth, imageHeight, fill = true)
-        val extraWidth = frame.width - WIDTH
-        val extraHeight = frame.height - HEIGHT
+    fun drag(
+        dx: Float, dy: Float, imageWidth: Int, imageHeight: Int,
+        canvasWidth: Float = WIDTH, canvasHeight: Float = HEIGHT,
+    ): TftPhotoCrop {
+        val frame = frame(imageWidth, imageHeight, true, canvasWidth, canvasHeight)
+        val extraWidth = frame.width - canvasWidth
+        val extraHeight = frame.height - canvasHeight
         return copy(
             x = if (extraWidth > .01f) (x - dx / extraWidth).coerceIn(0f, 1f) else x,
             y = if (extraHeight > .01f) (y - dy / extraHeight).coerceIn(0f, 1f) else y,

@@ -260,7 +260,8 @@ object ProjectionHarness {
     const val REFUSED_RETRY_MS = 2_000L
     const val HANDSHAKE_BACKOFF_BASE_MS = 1_000L
     const val REFUSALS_BEFORE_GUIDANCE = 5
-    const val HANDSHAKE_FAILURES_BEFORE_GUIDANCE = 2
+    private const val STARTUP_RECOVERY_DELAY_MS = 8_000L
+    const val HANDSHAKE_FAILURES_BEFORE_GUIDANCE = 3
 
     enum class AaConnectAction {
         STOP,
@@ -298,7 +299,8 @@ object ProjectionHarness {
 
     fun retryIntervalMs(consecutiveRefusals: Int, consecutiveHandshakeFailures: Int): Long {
         return when {
-            consecutiveHandshakeFailures > 0 -> HANDSHAKE_BACKOFF_BASE_MS
+            consecutiveHandshakeFailures >= 2 -> STARTUP_RECOVERY_DELAY_MS
+            consecutiveHandshakeFailures == 1 -> HANDSHAKE_BACKOFF_BASE_MS
             consecutiveRefusals <= 0 -> 0L
             consecutiveRefusals == 1 -> REFUSED_RETRY_FIRST_MS
             else -> REFUSED_RETRY_MS

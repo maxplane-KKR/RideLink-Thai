@@ -34,8 +34,12 @@ class ThaiZontesModelsTest {
     }
 
     @Test fun modelListStaysWithinThaiScope() {
-        assertEquals(setOf("Z150X", "Z350D", "Z350E", "Z368D", "Z368E", "Z368G", "Z368K"),
-            ThaiZontesModel.entries.map { it.name }.toSet())
+        assertEquals(
+            setOf("Z150X", "Z350D", "Z350E", "Z368D", "Z368E", "Z368G", "Z368K", "Z368E_ETC", "Z368G_ETC", "Z703F"),
+            ThaiZontesModel.entries.map { it.name }.toSet(),
+        )
+        assertNull(ThaiZontesModels.screenHint(null, ThaiZontesModel.Z703F))
+        assertNull(ThaiZontesModels.screenHint(null, ThaiZontesModel.Z368G_ETC))
     }
 
     @Test fun qrSelectionUsesKnownProfilesAndKeeps150x() {
@@ -45,6 +49,21 @@ class ThaiZontesModelsTest {
         }
         val observed150x = QrData("UNKNOWN_SSID", "", null, null, null, 1, "48406", null, null)
         assertSame(ZontesProfile, BikeProfiles.selectByQr(observed150x))
+    }
+
+    @Test fun aP2pOnlyQrSelectsDirectButADualModeQrKeepsAccessPoint() {
+        val qr = QrData("ZT_TEST", "", null, null, null, 8, null, null, "JCDZ21")
+        assertTrue(qr.requiresP2p)
+        assertEquals(false, qr.copy(action = 9).requiresP2p)
+        assertEquals(false, qr.copy(action = 1).requiresP2p)
+        assertSame(Cfdl16MotoPlayLandscapeProfile, BikeProfiles.selectByQr(qr))
+        assertEquals(1024 to 464, ThaiZontesModels.hintForQr(qr, ThaiZontesModel.Z368K)?.panel)
+    }
+
+    @Test fun anExplicitThai150xQrWinsOverConflictingWidescreenHints() {
+        val qr = QrData("ZT_TEST_368", "", null, null, null, 1, "48406", null, "21334")
+        assertSame(ZontesProfile, BikeProfiles.selectByQr(qr))
+        assertNull(ThaiZontesModels.hintForQr(qr, ThaiZontesModel.Z368G))
     }
 
     @Test fun androidAutoUsesCurrentBikePanelInsteadOfPreviousBike() {

@@ -203,10 +203,21 @@ class HeadunitCoordinatorHarnessTest {
     }
 
     @Test
+    fun `two silent startup handshakes leave time for Android Auto and allow one more dial`() {
+        fun next(elapsed: Long) = ProjectionHarness.evaluateAaConnectStep(input(
+            consecutiveHandshakeFailures = 2, msSinceLastDial = elapsed,
+        ))
+        assertEquals(AaConnectAction.WAIT_SETTLE_COOLDOWN, next(7_999L).action)
+        assertEquals(AaConnectAction.DIAL_HEADUNIT_5277, next(8_000L).action)
+        assertEquals(AaConnectAction.SURFACE_HEADUNIT_ACTION_NEEDED,
+            ProjectionHarness.evaluateAaConnectStep(input(consecutiveHandshakeFailures = 3)).action)
+    }
+
+    @Test
     fun `repeated handshake failures select guidance for a wedged head unit server`() {
         val j = ProjectionHarness.evaluateAaConnectStep(
             input(
-                consecutiveHandshakeFailures = 2,
+                consecutiveHandshakeFailures = ProjectionHarness.HANDSHAKE_FAILURES_BEFORE_GUIDANCE,
                 selfModeFallbackTriggered = true,
             )
         )
@@ -226,7 +237,7 @@ class HeadunitCoordinatorHarnessTest {
     fun `a silent head unit stays paused until manually rechecked`() {
         val waiting = ProjectionHarness.evaluateAaConnectStep(
             input(
-                consecutiveHandshakeFailures = 2,
+                consecutiveHandshakeFailures = ProjectionHarness.HANDSHAKE_FAILURES_BEFORE_GUIDANCE,
                 guidanceSurfaced = true,
                 msSinceLastDial = 60_000L,
                 msSinceLastTeardown = 60_000L,

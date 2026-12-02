@@ -3,6 +3,8 @@ OpenCfMoto
 
 RideLink TH มีการปรับใช้ DashboardRenderer และแนวทางหน้าปัดสดจาก
 RideScreen AA v2.4.1: https://github.com/mgb1982/ridescreen-aa/tree/v2.4.1
+แนวทางเชื่อมต่อ Wi-Fi Direct สำหรับจอ Zontes ปรับจาก
+RideScreen AA v2.5: https://github.com/mgb1982/ridescreen-aa/tree/v2.5
 ส่วนที่นำมาใช้และงานดัดแปลงเผยแพร่ภายใต้ AGPL-3.0-or-later ตาม LICENSE
 
 Copyright (C) 2026 Alexandru <https://alexandru.rocks> and the OpenCfMoto contributors.

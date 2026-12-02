@@ -16,6 +16,10 @@
     <string name="ridescreen_live_style_hint">Choose the design sent to the bike. The preview below has no real vehicle data.</string>
     <string name="ridescreen_live_style_selected">%1$s · %2$s</string>
     <string name="ridescreen_live_style_preview">Live dashboard preview for the bike display</string>
+    <string name="ridescreen_live_customize_group">Customize dashboard</string>
+    <string name="ridescreen_live_vehicle_group">Bike and OBD</string>
+    <string name="ridescreen_live_group_expanded">Expanded</string>
+    <string name="ridescreen_live_group_collapsed">Collapsed</string>
     <string name="ridescreen_live_choose_style">Choose live design</string>
     <string name="ridescreen_live_choose_theme">Choose day / night</string>
     <string name="ridescreen_live_choose_fields">Choose displayed fields</string>
@@ -57,4 +61,10 @@
     <string name="ridescreen_obd_inventory">ECU reports %1$d standard PIDs\nIDs %2$s</string>
     <string name="ridescreen_obd_inventory_none">No ECU reply to the standard PID list request (0100)</string>
     <string name="ridescreen_obd_inventory_partial">Partial list. The ECU did not reply for range %1$s.</string>
+    <string name="ridescreen_horizon_photo">Change background photo</string>
+    <string name="ridescreen_horizon_photo_pick">Choose a photo</string>
+    <string name="ridescreen_horizon_photo_edit">Adjust photo</string>
+    <string name="ridescreen_horizon_photo_apply">Use this photo</string>
+    <string name="ridescreen_horizon_photo_save_error">Could not save the background image</string>
+    <string name="ridescreen_wifi_direct_failed">Could not connect over Wi-Fi Direct. Open the QR screen on the bike and try again.</string>
 </resources>

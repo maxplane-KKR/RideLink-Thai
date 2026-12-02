@@ -164,7 +164,9 @@ object BikeProfiles {
             log("[profile] manual override → ${it.name}")
             return it
         }
-        if (ThaiZontesModels.byQrModelId(info.optString("channel"))?.motoPlayBaseline == true) {
+        val channel = info.optString("channel")
+        if (ThaiZontesModels.is150X(channel)) return ZontesProfile
+        if (ThaiZontesModels.byQrModelId(channel)?.motoPlayBaseline == true) {
             log("[profile] RideScreen known Zontes channel → MotoPlay Landscape")
             return Cfdl16MotoPlayLandscapeProfile
         }
@@ -180,7 +182,7 @@ object BikeProfiles {
     fun selectByQr(qr: QrData?, context: android.content.Context? = null): BikeProfile {
         BikeProfileHolder.profileOverride.resolve()?.let { return it }
         val selected = context?.let { ThaiZontesModelPrefs.selected(it) }
-        val hint = ThaiZontesModels.screenHint(qr?.modelId, selected)
+        val hint = ThaiZontesModels.hintForQr(qr, selected)
         val base = if (hint?.motoPlayBaseline == true) Cfdl16MotoPlayLandscapeProfile else selectByQrGuess(qr)
         if (context == null || qr == null) return base
         val panel = ThaiZontesModels.preferMeasured(DashMemory.get(context, qr.ssid), hint) ?: return base
@@ -195,6 +197,7 @@ object BikeProfiles {
 
     private fun selectByQrGuess(qr: QrData?): BikeProfile {
         if (qr == null) return legacy
+        if (ThaiZontesModels.is150X(qr.modelId) || ThaiZontesModels.is150X(qr.channel)) return ZontesProfile
         // Zontes large 6.75"-7" HD screens (368G, 368E, 368D, 350E, 703F)
         if (qr.ssid.contains("368", ignoreCase = true) ||
             qr.ssid.contains("350E", ignoreCase = true) ||
