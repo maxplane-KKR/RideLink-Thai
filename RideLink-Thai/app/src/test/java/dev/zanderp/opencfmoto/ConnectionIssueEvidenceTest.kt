@@ -186,6 +186,75 @@ class ConnectionIssueEvidenceTest {
         assertFalse(summary.contains("9.9.9"))
     }
 
+    @Test fun stoppedWifiAttemptKeepsTheRecordedStopReasonAfterHeadunitReturnsToStandby() {
+        val evidence = ConnectionIssueEvidence.fromHistory("""
+            startup=requested elapsed_ms=0
+            connection=STARTING_AA
+            startup=headunit_ready elapsed_ms=187
+            bike_connection=start app_version=0.2.15 qr_model=21321
+            startup=wifi_requested elapsed_ms=188
+            connection=WAITING_FOR_BIKE
+            connection=ERROR reason=conn_detail_wifi_picker
+            connection=STOPPED reason=stop_requested
+            connection=IDLE reason=headunit_header_checking
+            connection=IDLE reason=headunit_header_standby
+        """.trimIndent())
+
+        assertEquals(ConnectionStartupStage.WIFI_REQUESTED, evidence.lastStage)
+        assertEquals(188L, evidence.elapsedMs)
+        assertEquals(ConnectionIssueClientInfo.NOT_FOUND, evidence.clientInfo)
+        assertEquals(
+            listOf(
+                ConnectionIssuePhase(Phase.STARTING_AA, null),
+                ConnectionIssuePhase(Phase.WAITING_FOR_BIKE, null),
+                ConnectionIssuePhase(Phase.ERROR, "conn_detail_wifi_picker"),
+                ConnectionIssuePhase(Phase.STOPPED, "stop_requested"),
+            ),
+            evidence.phaseHistory,
+        )
+        val summary = evidence.structuredSummary()
+        assertTrue(summary.contains("final_phase=STOPPED\nfinal_reason=stop_requested\n"))
+        assertFalse(summary.contains("headunit_header_standby"))
+    }
+
+    @Test fun legacyWifiAttemptKeepsItsUnknownStopReasonAndDoesNotReadLaterStandby() {
+        val history = """
+            startup=requested elapsed_ms=0
+            connection=STARTING_AA
+            startup=headunit_ready elapsed_ms=57
+            bike_connection=start app_version=0.2.14 qr_model=21321
+            startup=wifi_requested elapsed_ms=58
+            connection=WAITING_FOR_BIKE
+            connection=ERROR reason=conn_detail_wifi_picker
+            connection=STOPPED
+        """.trimIndent()
+        val stopped = ConnectionIssueEvidence.fromHistory(history)
+        assertEquals(ConnectionStartupStage.WIFI_REQUESTED, stopped.lastStage)
+        assertEquals(58L, stopped.elapsedMs)
+        assertTrue(stopped.structuredSummary().contains("final_phase=STOPPED\nfinal_reason=unavailable\n"))
+
+        val next = ConnectionIssueEvidence.fromHistory("""
+            $history
+            connection=IDLE reason=headunit_header_standby
+            startup=requested elapsed_ms=0
+        """.trimIndent())
+        assertEquals(Phase.STOPPED, next.previousAttempt?.finalPhase)
+        assertNull(next.previousAttempt?.finalReason)
+    }
+
+    @Test fun directWifiFailureRemainsVisibleInTheReport() {
+        val evidence = ConnectionIssueEvidence.fromHistory("""
+            startup=requested elapsed_ms=0
+            startup=wifi_requested elapsed_ms=91
+            connection=WAITING_FOR_BIKE reason=conn_detail_wifi_searching
+            connection=ERROR reason=ridescreen_wifi_direct_failed
+        """.trimIndent())
+
+        val summary = evidence.structuredSummary()
+        assertTrue(summary.contains("final_phase=ERROR\nfinal_reason=ridescreen_wifi_direct_failed\n"))
+        assertTrue(summary.contains("phase_history=WAITING_FOR_BIKE:conn_detail_wifi_searching,ERROR:ridescreen_wifi_direct_failed\n"))
+    }
+
     @Test fun structuredSummaryDoesNotTreatGenericFirmwareAsDashboardFirmware() {
         val evidence = ConnectionIssueEvidence.fromHistory("""
             startup=requested elapsed_ms=0

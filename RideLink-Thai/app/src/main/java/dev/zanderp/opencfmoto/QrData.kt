@@ -121,13 +121,20 @@ data class QrData(
             val ssid = q["ssid"].orEmpty().trim()
             val pwd = q["pwd"].orEmpty()
             val phoneHotspot = (action and 128) != 0 || (ssid.isEmpty() && mac != null && q.containsKey("bm"))
-            if (ssid.isEmpty() && !phoneHotspot) return null
-            if (ssid.isNotEmpty() && pwd.isEmpty() && !phoneHotspot) return null
+            // จอ Wi-Fi Direct บางรุ่นมีแค่ชื่อกับ MAC ใน QR และต้องเข้ากลุ่มผ่าน MAC
+            val directPeer = !phoneHotspot && ssid.isEmpty() && pwd.isEmpty() && mac != null &&
+                (action and 8) != 0 && (action and 3) == 0 &&
+                q["wifi"].isNullOrBlank() && q["password"].isNullOrEmpty() && q["pass"].isNullOrEmpty()
+            if (ssid.isEmpty() && !phoneHotspot && !directPeer) return null
+            if (pwd.isEmpty() && !phoneHotspot && !directPeer) return null
             val display = q["name"]?.takeIf { it.isNotBlank() }
                 ?: if (ssid.isNotEmpty()) null
-                else mac?.let { "Phone hotspot (${it.takeLast(8)})" }
+                else mac?.takeIf { phoneHotspot }?.let { "Phone hotspot (${it.takeLast(8)})" }
             return QrData(
-                ssid = ssid.ifEmpty { "PHONE-HOTSPOT-${mac?.replace(":", "").orEmpty().takeLast(6)}" },
+                ssid = ssid.ifEmpty {
+                    if (directPeer) display ?: "Wi-Fi Direct"
+                    else "PHONE-HOTSPOT-${mac?.replace(":", "").orEmpty().takeLast(6)}"
+                },
                 pwd = pwd,
                 auth = q["auth"],
                 mac = mac,

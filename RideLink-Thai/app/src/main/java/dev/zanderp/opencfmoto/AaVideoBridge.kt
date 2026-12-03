@@ -142,6 +142,7 @@ object AaVideoBridge {
         voiceMicrophone = null
         scrollSink = null
         nightSink = null
+        headunitStatus = ProjectionHarness.HeadunitLinkStatus.UNKNOWN
         try { fpsListener?.invoke(0) } catch (_: Exception) {}
     }
 }

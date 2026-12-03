@@ -27,6 +27,12 @@ enum class Phase(@StringRes val labelRes: Int, val logLabel: String, val busy: B
     ERROR(R.string.conn_error, "Error — see logs", false),
 }
 
+internal enum class ConnectionStopReason {
+    STOP_REQUESTED, ANDROID_AUTO_EXIT, SESSION_START_FAILED, SERVICE_DESTROYED, STANDBY_TIMEOUT, TASK_REMOVED;
+
+    val code = name.lowercase()
+}
+
 object ConnectionState {
     data class ProjectionVersions(val client: String?, val sdk: String?)
 
@@ -67,13 +73,17 @@ object ConnectionState {
         publish(newPhase, Detail(res = detailRes, args = args))
     }
 
+    internal fun setStopped(reason: ConnectionStopReason) {
+        publish(Phase.STOPPED, Detail(), stopReason = reason)
+    }
+
     fun setProjectionStreaming(versions: ProjectionVersions?) {
         TftDiagnostics.markConnectionStartup(ConnectionStartupStage.FIRST_FRAME)
         projectionVersions = versions
         publish(Phase.STREAMING, null)
     }
 
-    private fun publish(newPhase: Phase, newDetail: Detail?) {
+    private fun publish(newPhase: Phase, newDetail: Detail?, stopReason: ConnectionStopReason? = null) {
         val streamingChanged = (phase == Phase.STREAMING) != (newPhase == Phase.STREAMING)
         if (newPhase != Phase.STREAMING) projectionVersions = null
         phase = newPhase
@@ -82,7 +92,7 @@ object ConnectionState {
         val d = detail
         val diagnostic = d.diagnostic()
         TftDiagnostics.recordConnection(
-            newPhase, newDetail?.resourceId()?.takeIf { it != 0 }, projectionVersions,
+            newPhase, newDetail?.resourceId()?.takeIf { it != 0 }, projectionVersions, stopReason,
         )
         val text = if (diagnostic.isBlank()) newPhase.logLabel else "${newPhase.logLabel} — $diagnostic"
         LogBus.log("[state] $text")

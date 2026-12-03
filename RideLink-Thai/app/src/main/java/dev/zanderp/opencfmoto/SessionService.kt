@@ -89,7 +89,7 @@ class SessionService : Service() {
         if (SessionStartPolicy.stopHiddenStandby(isRunning, isProjectionRequested, visibleActivities > 0)) {
             standbyStoppedInBackground = true
             LogBus.log("[Session] แอปอยู่เบื้องหลังครบ 15 วินาที — หยุด Head Unit สแตนด์บาย")
-            stopSession()
+            stopSession(ConnectionStopReason.STANDBY_TIMEOUT)
         }
     }
     private var wakeLock: PowerManager.WakeLock? = null
@@ -187,13 +187,13 @@ class SessionService : Service() {
         val action = intent?.action ?: ACTION_START
         if (action == ACTION_STOP) {
             standbyStoppedInBackground = false
-            stopSession()
+            stopSession(ConnectionStopReason.STOP_REQUESTED)
             return START_NOT_STICKY
         }
         if (action == ACTION_STOP_PROJECTION) {
             // กดหยุดครั้งเดียวหยุดทั้งเซสชัน (ไม่ค้างสแตนด์บาย)
             standbyStoppedInBackground = false
-            stopSession()
+            stopSession(ConnectionStopReason.STOP_REQUESTED)
             return START_NOT_STICKY
         }
 
@@ -363,7 +363,6 @@ class SessionService : Service() {
             currentConfiguration = config
             BikeWifi.unbindProcess(context = this)
             AaVideoBridge.resetSessionState()
-            AaVideoBridge.headunitStatus = ProjectionHarness.HeadunitLinkStatus.UNKNOWN
             if (projectionRequested) acquireLocks()
 
             val profile = config.profile
@@ -419,7 +418,7 @@ class SessionService : Service() {
                         if (userExit) {
                             LogBus.log("[Session] ผู้ใช้กดออกจาก Android Auto — หยุดเซสชัน")
                             mainHandler.post {
-                                if (gen == sessionGeneration && isRunning) stopSession()
+                                if (gen == sessionGeneration && isRunning) stopSession(ConnectionStopReason.ANDROID_AUTO_EXIT)
                             }
                         } else {
                             // Temporary AA drop: the receiver's coordinator redials :5277 after the
@@ -478,7 +477,7 @@ class SessionService : Service() {
             }
         } catch (e: Exception) {
             LogBus.log("[Session] startSession error: $e")
-            stopSession()
+            stopSession(ConnectionStopReason.SESSION_START_FAILED)
             ConnectionState.set(Phase.ERROR, e.message)
         }
     }
@@ -566,7 +565,12 @@ class SessionService : Service() {
 
     private fun joinDirectBike(qr: QrData, attempt: BikeProjectionCallbacks.Attempt) {
         if (!bikeCallbacks.isCurrent(attempt) || !isRunning || !isProjectionRequested) return
-        ConnectionState.set(Phase.WAITING_FOR_BIKE, R.string.conn_detail_wifi_searching)
+        val waitingDetail = if (qr.pwd.isEmpty() && !qr.supportsPhoneHotspot) {
+            R.string.conn_joining_wifi
+        } else {
+            R.string.conn_detail_wifi_searching
+        }
+        ConnectionState.set(Phase.WAITING_FOR_BIKE, waitingDetail)
         BikeWifiP2p.connect(
             context = this,
             qr = qr,
@@ -754,13 +758,13 @@ class SessionService : Service() {
         AaVideoBridge.resetSessionState()
     }
 
-    private fun stopSession() {
+    private fun stopSession(reason: ConnectionStopReason) {
         isRunning = false
         isProjectionRequested = false
         sessionGeneration++
         RideScreenLiveDashboard.stop(this)
         teardownCore()
-        ConnectionState.set(Phase.STOPPED, "")
+        ConnectionState.setStopped(reason)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -847,7 +851,7 @@ class SessionService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (isRunning && !isProjectionRequested) stopSession()
+        if (isRunning && !isProjectionRequested) stopSession(ConnectionStopReason.TASK_REMOVED)
         super.onTaskRemoved(rootIntent)
     }
 
@@ -855,7 +859,7 @@ class SessionService : Service() {
         if (activeService === this) activeService = null
         mainHandler.removeCallbacks(standbyTimeout)
         if (isRunning) {
-            stopSession()
+            stopSession(ConnectionStopReason.SERVICE_DESTROYED)
         }
         super.onDestroy()
     }

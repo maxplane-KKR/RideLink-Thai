@@ -107,8 +107,14 @@ internal object TftDiagnostics {
         return markers.any { line.contains(it) }
     }
 
-    fun recordConnection(phase: Phase, reason: Int?, versions: ConnectionState.ProjectionVersions?) {
-        val reasonName = reason?.let { runCatching { resources.getResourceEntryName(it) }.getOrNull() }
+    fun recordConnection(
+        phase: Phase,
+        reason: Int?,
+        versions: ConnectionState.ProjectionVersions?,
+        stopReason: ConnectionStopReason?,
+    ) {
+        val reasonName = stopReason?.code
+            ?: reason?.let { runCatching { resources.getResourceEntryName(it) }.getOrNull() }
         val event = buildString {
             append("connection=").append(phase.name)
             if (reasonName != null) append(" reason=").append(reasonName)

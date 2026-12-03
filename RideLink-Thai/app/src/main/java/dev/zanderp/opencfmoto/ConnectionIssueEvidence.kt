@@ -152,7 +152,9 @@ internal data class ConnectionIssueEvidence(
             "headunit_header_standby", "headunit_header_checking", "conn_joining_wifi",
             "conn_detail_wifi_picker", "conn_detail_vpn", "conn_detail_cfmoto", "conn_detail_easyconn_offline",
             "conn_detail_link_lost", "conn_detail_attempt", "bike_screen_dimensions",
+            "conn_detail_wifi_searching", "ridescreen_wifi_direct_failed",
         )
+        private val stopReasons = ConnectionStopReason.entries.map { it.code }.toSet()
         private val liveDashboardEvents = LiveDashboardEvent.entries.map { it.name }.toSet()
         private val liveDashboardDesigns = LiveDashboardDesign.entries.map { it.id }.toSet()
         private val liveDashboardLine = Regex("^live_dashboard=([A-Z_]+)(?:\\s+(.*))?$")
@@ -234,7 +236,7 @@ internal data class ConnectionIssueEvidence(
                 ?: lines.size
             val startedAt = parseTimestamp(rawLines[start])
 
-            val attempt = lines.subList(start + 1, end)
+            val attempt = lines.subList(start + 1, end).throughFirstStop()
             val parsedAttempt = parseAttemptSummary(attempt)
             val previousAttempt = parsePreviousAttempt(rawLines, lines, processStart, start)
             val liveEvents = parseLiveDashboardEvents(lines.subList(processStart, end))
@@ -294,7 +296,8 @@ internal data class ConnectionIssueEvidence(
                 val phaseMatch = phaseRecord.matchEntire(line)
                 val phase = phaseMatch?.groupValues?.get(1)?.let(phases::get)
                 if (phase != null) {
-                    val reason = phaseMatch.groupValues[2].takeIf { it in reasons }
+                    val allowedReasons = if (phase == Phase.STOPPED) stopReasons else reasons
+                    val reason = phaseMatch.groupValues[2].takeIf { it in allowedReasons }
                     val event = ConnectionIssuePhase(phase, reason)
                     if (phaseHistory.lastOrNull() != event) {
                         if (phaseHistory.size == MAX_PHASES) {
@@ -329,6 +332,11 @@ internal data class ConnectionIssueEvidence(
             )
         }
 
+        private fun List<String>.throughFirstStop(): List<String> {
+            val stop = indexOfFirst { phaseRecord.matchEntire(it)?.groupValues?.get(1) == Phase.STOPPED.name }
+            return if (stop < 0) this else subList(0, stop + 1)
+        }
+
         private fun parsePreviousAttempt(
             rawLines: List<String>,
             lines: List<String>,
@@ -340,7 +348,7 @@ internal data class ConnectionIssueEvidence(
             }
             if (priorStarts.isEmpty()) return null
             val prevStart = priorStarts.last()
-            val parsed = parseAttemptSummary(lines.subList(prevStart + 1, currentStart))
+            val parsed = parseAttemptSummary(lines.subList(prevStart + 1, currentStart).throughFirstStop())
             val lastPhase = parsed.phaseHistory.lastOrNull()
             return ConnectionIssuePreviousAttempt(
                 count = priorStarts.size,
