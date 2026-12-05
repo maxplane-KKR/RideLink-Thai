@@ -700,8 +700,10 @@ class ObdSessionControllerTest {
             // Revoked permission -> UNAVAILABLE + failure reason=permission, zero MAC PII in logs
             throwPermission.set(true)
             assertTrue(controller.startManualTest(testDemand))
-            awaitCondition { logs.contains("[OBD] failure stage=bluetooth_connect reason=permission") }
-            assertEquals(LiveObd.Phase.UNAVAILABLE, controller.status.value.phase)
+            awaitCondition {
+                logs.contains("[OBD] failure stage=bluetooth_connect reason=permission") &&
+                    controller.status.value.phase == LiveObd.Phase.UNAVAILABLE
+            }
             assertTrue("MAC address leaked in OBD logs: $logs", logs.none { it.contains(testAddress, ignoreCase = true) })
         } finally {
             controller.shutdown()

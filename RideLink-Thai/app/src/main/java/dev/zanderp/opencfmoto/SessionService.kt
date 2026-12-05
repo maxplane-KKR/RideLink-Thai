@@ -240,6 +240,16 @@ class SessionService : Service() {
             updateStandbyTimeout()
             return START_NOT_STICKY
         }
+        val bike = BikeMemory.selected(this)
+        if (bike?.qr == null) {
+            if (!isProjectionRequested) ConnectionState.set(Phase.ERROR, R.string.qr_pairing_required)
+            if (!isRunning) {
+                ensureForeground(projectionRequested = false)
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf(startId)
+            }
+            return START_NOT_STICKY
+        }
         standbyStoppedInBackground = false
         encoderCleanupGeneration++
         val now = SystemClock.elapsedRealtime()
@@ -250,6 +260,7 @@ class SessionService : Service() {
             projectionRequested = true,
             requestedAtMs = requestedAt,
             forceBikeReconnect = forceBikeReconnect,
+            savedBike = bike,
         )
         updateStandbyTimeout()
         return START_STICKY
@@ -263,7 +274,6 @@ class SessionService : Service() {
     }
 
     private fun sessionConfiguration(qr: QrData?): SessionConfiguration {
-        ProfilePrefs.applyToHolder(this)
         val profile = BikeProfiles.selectByQr(qr, this)
         val video = VideoPrefs.resolutionOverride(this, profile)
             ?: DashMemory.specFor(this, qr?.ssid, profile)
@@ -294,11 +304,11 @@ class SessionService : Service() {
         projectionRequested: Boolean,
         requestedAtMs: Long = SystemClock.elapsedRealtime(),
         forceBikeReconnect: Boolean = false,
+        savedBike: SavedBike? = BikeMemory.selected(this),
     ) {
         if (!isRunning) ensureForeground(projectionRequested)
         try {
             ScreenMargins.load(this)
-            val savedBike = BikeMemory.selected(this)
             val qr = savedBike?.qr
             val bikeName = savedBike?.name
             val config = sessionConfiguration(qr)
@@ -498,64 +508,53 @@ class SessionService : Service() {
         // มี QR แล้วให้เข้า Wi-Fi รถขนานไปกับการต่อ :5277 ได้เลย (BikeWifi ไม่ bind โปรเซส) ส่วน PXC
         // ยังรอ Head Unit/AA พร้อมใน maybeHandoffToPxc
         if (gen != sessionGeneration || !isRunning || !isProjectionRequested ||
-            bikeConnectionStartedAtElapsed != null || (qr == null && !AaVideoBridge.headunitSessionLive)
+            bikeConnectionStartedAtElapsed != null || qr == null
         ) return
         val attempt = bikeCallbacks.begin()
         bikeConnectionStartedAtElapsed = SystemClock.elapsedRealtime()
-        TftDiagnostics.recordBikeConnectionStart(qr?.modelId)
+        TftDiagnostics.recordBikeConnectionStart(qr.modelId)
         try {
-            if (qr != null) {
-                TftDiagnostics.markConnectionStartup(ConnectionStartupStage.WIFI_REQUESTED)
-                usingDirectWifi = qr.requiresP2p
-                if (usingDirectWifi) {
-                    joinDirectBike(qr, attempt)
-                    return
-                }
-                BikeWifi.reuseOrJoin(
-                    context = this,
-                    ssid = qr.ssid,
-                    psk = qr.pwd,
-                    onAvailable = { net ->
-                        bikeCallbacks.dispatch(attempt) {
-                            TftDiagnostics.markConnectionStartup(ConnectionStartupStage.WIFI_AVAILABLE)
-                            val isNewNet = bikeNetwork != net
-                            bikeNetwork = net
-                            if (isNewNet && proberActiveNetwork != null && proberActiveNetwork != net) {
-                                // Re-acquired a fresh Wi-Fi Network mid-ride -> force PXC re-probe
-                                proberActiveNetwork = null
-                            }
-                            if ((ConnectionState.phase == Phase.ERROR &&
-                                    ConnectionState.detail.isResource(R.string.conn_detail_wifi_picker)) ||
-                                (ConnectionState.phase == Phase.WAITING_FOR_BIKE &&
-                                    ConnectionState.detail.isResource(R.string.conn_detail_wifi_searching))
-                            ) {
-                                ConnectionState.set(Phase.PXC_CONNECTING, "")
-                            }
-                            maybeHandoffToPxc(attempt)
-                        }
-                    },
-                    onLost = {
-                        bikeCallbacks.dispatch(attempt) {
-                            bikeNetwork = null
-                            proberActiveNetwork = null
-                            try { prober?.stop() } catch (_: Exception) {}
-                            prober = null
-                            ConnectionState.set(Phase.RECONNECTING, R.string.wifi_auto_retry)
-                        }
-                    },
-                    publishProjectionState = { update -> bikeCallbacks.dispatch(attempt, update) },
-                    log = { LogBus.log("[WiFi] $it") }
-                )
-            } else {
-                val preExisting = findActiveBikeNetwork(null)
-                if (preExisting != null) {
-                    LogBus.log("[Session] ตรวจพบ Wi-Fi รถเชื่อมต่ออยู่แล้ว: $preExisting")
-                    bikeNetwork = preExisting
-                } else {
-                    val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-                    if (bikeNetwork == null) bikeNetwork = cm.activeNetwork
-                }
+            TftDiagnostics.markConnectionStartup(ConnectionStartupStage.WIFI_REQUESTED)
+            usingDirectWifi = qr.requiresP2p
+            if (usingDirectWifi) {
+                joinDirectBike(qr, attempt)
+                return
             }
+            BikeWifi.reuseOrJoin(
+                context = this,
+                ssid = qr.ssid,
+                psk = qr.pwd,
+                onAvailable = { net ->
+                    bikeCallbacks.dispatch(attempt) {
+                        TftDiagnostics.markConnectionStartup(ConnectionStartupStage.WIFI_AVAILABLE)
+                        val isNewNet = bikeNetwork != net
+                        bikeNetwork = net
+                        if (isNewNet && proberActiveNetwork != null && proberActiveNetwork != net) {
+                            // Re-acquired a fresh Wi-Fi Network mid-ride -> force PXC re-probe
+                            proberActiveNetwork = null
+                        }
+                        if ((ConnectionState.phase == Phase.ERROR &&
+                                ConnectionState.detail.isResource(R.string.conn_detail_wifi_picker)) ||
+                            (ConnectionState.phase == Phase.WAITING_FOR_BIKE &&
+                                ConnectionState.detail.isResource(R.string.conn_detail_wifi_searching))
+                        ) {
+                            ConnectionState.set(Phase.PXC_CONNECTING, "")
+                        }
+                        maybeHandoffToPxc(attempt)
+                    }
+                },
+                onLost = {
+                    bikeCallbacks.dispatch(attempt) {
+                        bikeNetwork = null
+                        proberActiveNetwork = null
+                        try { prober?.stop() } catch (_: Exception) {}
+                        prober = null
+                        ConnectionState.set(Phase.RECONNECTING, R.string.wifi_auto_retry)
+                    }
+                },
+                publishProjectionState = { update -> bikeCallbacks.dispatch(attempt, update) },
+                log = { LogBus.log("[WiFi] $it") }
+            )
             maybeHandoffToPxc(attempt)
         } catch (e: Exception) {
             LogBus.log("[Session] startBikeConnection error: $e")
@@ -614,8 +613,8 @@ class SessionService : Service() {
 
         // If bikeNetwork is null and no specifier picker/request is in flight, poll active Wi-Fi
         if (!usingDirectWifi && bikeNetwork == null && !BikeWifi.hasActiveSpecifierWait()) {
-            val savedBike = BikeMemory.selected(this)
-            val detected = findActiveBikeNetwork(savedBike?.qr?.ssid)
+            val targetSsid = currentConfiguration?.qr?.ssid ?: return
+            val detected = findActiveBikeNetwork(targetSsid)
             if (detected != null) {
                 LogBus.log("[Session] Watchdog ตรวจพบ Wi-Fi รถเชื่อมต่อแล้ว: $detected")
                 bikeNetwork = detected

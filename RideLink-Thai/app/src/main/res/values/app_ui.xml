@@ -2,7 +2,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="th">
     <string name="app_tagline">ระบบส่งหน้าจอ Android Auto ไร้สายสู่จอ TFT มอเตอร์ไซค์</string>
     <string name="badge_ready">● พร้อมทำงาน</string>
-    <string name="connect_instructions">กดเมนู QR บนจอรถเพื่อเชื่อมอัตโนมัติ หรือกดเริ่มเชื่อมต่อด้านล่าง</string>
+    <string name="connect_instructions">เปิดหน้าจับคู่บนจอรถ แล้วกดเชื่อมต่อรถเดิม</string>
     <string name="disconnect">หยุดเชื่อมต่อ</string>
     <string name="headunit_stop_all">หยุดทั้งหมด</string>
     <string name="saved_bike_label">รถที่จำไว้:</string>
@@ -19,14 +19,14 @@
     <string name="aa_voice_permission_denied">ต้องอนุญาตไมโครโฟนเพื่อใช้คำสั่งเสียงในจอ AA</string>
     <string name="aa_home">หน้าแรก</string>
     <string name="aa_back">ย้อนกลับ</string>
-    <string name="headunit_setup">ตั้งค่าเฮดยูนิต Android Auto</string>
+    <string name="headunit_setup">วิธีเปิด Head Unit</string>
     <string name="headunit_important">สำคัญ · เปิดเซิร์ฟเวอร์</string>
     <string name="headunit_initial">⚠ ยังไม่ได้เปิดเฮดยูนิตเซิร์ฟเวอร์ (:5277)</string>
     <string name="check_status">เช็กสถานะ</string>
-    <string name="headunit_step_open">กดปุ่ม \'เปิดหน้าตั้งค่า Android Auto\' ด้านล่าง</string>
-    <string name="headunit_step_version">เลื่อนลงล่างสุด แตะคำว่า \'เวอร์ชัน\' (Version) รัวๆ 10 ครั้ง</string>
-    <string name="headunit_step_start">แตะเมนู 3 จุด (ขวาบน) → เลือก \'เริ่มเฮดยูนิตเซิร์ฟเวอร์\' แล้วกลับมาแอปนี้</string>
-    <string name="aa_settings_open">เปิดหน้าตั้งค่า ANDROID AUTO บนมือถือ</string>
+    <string name="headunit_step_open">เปิดการตั้งค่า Android Auto</string>
+    <string name="headunit_step_version">ครั้งแรก แตะ “เวอร์ชัน” 10 ครั้ง แล้วยืนยัน</string>
+    <string name="headunit_step_start">แตะ ⋮ → “เริ่มเฮดยูนิตเซิร์ฟเวอร์” แล้วกลับมาที่ RideLink</string>
+    <string name="aa_settings_open">ตั้งค่า Android Auto</string>
     <string name="full_live_view">หน้าจอสัมผัสสด (Full AA View)</string>
     <string name="full_live_waiting">ยังไม่มีภาพสตรีมสด — กดเริ่มเชื่อมต่อเพื่อเริ่มใช้งาน</string>
     <string name="full_live_start">เริ่มเชื่อมต่อ Android Auto</string>
@@ -66,13 +66,7 @@
     <string name="touch_initial">-24 px (ชดเชยขึ้น)</string>
     <string name="touch_down">▼ ลง</string>
     <string name="touch_reset">รีเซ็ตค่ามาตรฐาน (-24px)</string>
-    <string name="bike_profile_title">เลือกรุ่นรถและโปรไฟล์หน้าจอ (Bike Profile)</string>
-    <string name="bike_profile_description">เลือกโปรไฟล์ที่ตรงกับหน้าปัดรถของคุณ เพื่อให้สัดส่วนและ DPI พอดีจอ</string>
-    <string name="bike_profile_auto">ตรวจจับอัตโนมัติจากหน้าจอรถ (Auto Detect)</string>
-    <string name="bike_profile_zontes">Zontes จอ 5 นิ้ว (150X / 350D / 310 · 800×480 @ 135 DPI)</string>
-    <string name="bike_profile_zontes_hd">Zontes จอใหญ่ 6.75-7 นิ้ว (368G / 368E / 350E / 703F · HD)</string>
-    <string name="bike_profile_cfmoto_land">CFMoto 450MT / 800MT / 450SR (จอนอน)</string>
-    <string name="bike_profile_cfmoto_port">CFMoto 1000 MT-X (จอตั้ง 720×1280)</string>
+    <string name="pref_profile_morini_soft_ap">Moto Morini / Alltrhike (Carbit/EasyConn)</string>
     <string name="screen_fit_title">สัดส่วนการวางภาพบนจอรถ (Screen Fit Mode)</string>
     <string name="screen_fit_fill">เต็มจอ</string>
     <string name="screen_fit_contain">พอดีจอ</string>
@@ -207,4 +201,9 @@
     <string name="conn_detail_link_lost">ขาดการเชื่อมต่อกับจอรถ</string>
     <string name="conn_detail_attempt">กำลังลองเชื่อมต่อครั้งที่ %1$d</string>
     <string name="bike_screen_dimensions">จอรถ (%1$d×%2$d)</string>
+    <string name="demo_parked_bike">จุดจอดรถ</string>
+    <string name="connect_saved_bike">เชื่อมต่อรถเดิม</string>
+    <string name="scan_change_bike">สแกน QR เปลี่ยนรถ</string>
+    <string name="connection_report_action">แจ้งปัญหา</string>
+    <string name="saved_wifi_visible">Wi-Fi SSID: %1$s</string>
 </resources>

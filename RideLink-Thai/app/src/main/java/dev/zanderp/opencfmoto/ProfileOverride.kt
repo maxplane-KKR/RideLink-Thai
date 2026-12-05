@@ -20,6 +20,7 @@ enum class ProfileOverride(val id: String, val shortLabel: String, val detail: S
     CLC450("clc450", "CL‑C450", "544×512 near-square", R.string.pref_profile_clc450),
     ZONTES_5INCH("zontes_5", "Zontes 5\"", "Zontes 150X / 350D / 310 (800×480)", R.string.pref_profile_zontes_5),
     ZONTES_HD("zontes_hd", "Zontes 368/HD", "Zontes 368G / 368E / 350E / 703F (1280×720 HD)", R.string.pref_profile_zontes_hd),
+    MORINI_SOFT_AP("morini_soft_ap", "Morini Carbit", "Moto Morini / Alltrhike (Carbit/EasyConn)", R.string.pref_profile_morini_soft_ap),
     ;
 
     fun resolve(): BikeProfile? = when (this) {
@@ -32,6 +33,7 @@ enum class ProfileOverride(val id: String, val shortLabel: String, val detail: S
         CFDL26_LAND -> Cfdl26LandscapeProfile
         CFDL26_PORT -> Cfdl26PortraitProfile
         CLC450 -> ClC450Profile
+        MORINI_SOFT_AP -> MoriniMlSoftApProfile
     }
 
     companion object {
@@ -55,15 +57,7 @@ object ProfilePrefs {
         ProfileOverride.byId(BikeScope.getString(prefs(ctx), ctx, KEY, null))
 
     fun set(ctx: Context, override: ProfileOverride) {
-        if (override == ProfileOverride.AUTO) {
-            BikeScope.remove(prefs(ctx), ctx, KEY)
-        } else {
-            BikeScope.putString(prefs(ctx), ctx, KEY, override.id)
-        }
-        BikeProfileHolder.profileOverride = override
-    }
-
-    fun applyToHolder(ctx: Context) {
-        BikeProfileHolder.profileOverride = get(ctx)
+        // An explicit AUTO for one bike wins over a legacy global manual profile.
+        BikeScope.putString(prefs(ctx), ctx, KEY, override.id)
     }
 }

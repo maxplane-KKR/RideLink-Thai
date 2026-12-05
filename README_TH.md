@@ -11,10 +11,10 @@
 
 <p align="center">
   <a href="https://github.com/maxplane-KKR/RideLink-Thai/releases/latest">
-    <img src="https://img.shields.io/badge/%E0%B9%80%E0%B8%A7%E0%B8%AD%E0%B8%A3%E0%B9%8C%E0%B8%8A%E0%B8%B1%E0%B8%99%E0%B8%A5%E0%B9%88%E0%B8%B2%E0%B8%AA%E0%B8%B8%E0%B8%94-v0.2.16-00C853?style=for-the-badge&logo=github&logoColor=white" alt="เวอร์ชันล่าสุด" />
+    <img src="https://img.shields.io/badge/%E0%B9%80%E0%B8%A7%E0%B8%AD%E0%B8%A3%E0%B9%8C%E0%B8%8A%E0%B8%B1%E0%B8%99%E0%B8%A5%E0%B9%88%E0%B8%B2%E0%B8%AA%E0%B8%B8%E0%B8%94-v0.2.17-00C853?style=for-the-badge&logo=github&logoColor=white" alt="เวอร์ชันล่าสุด" />
   </a>
-  <a href="https://github.com/maxplane-KKR/RideLink-Thai/releases/download/v0.2.16/RideLink-Thai-v0.2.16.apk">
-    <img src="https://img.shields.io/badge/%E0%B8%94%E0%B8%B2%E0%B8%A7%E0%B8%99%E0%B9%8C%E0%B9%82%E0%B8%AB%E0%B8%A5%E0%B8%94-APK%20(v0.2.16)-2962FF?style=for-the-badge&logo=android&logoColor=white" alt="ดาวน์โหลด APK" />
+  <a href="https://github.com/maxplane-KKR/RideLink-Thai/releases/download/v0.2.17/RideLink-Thai-v0.2.17.apk">
+    <img src="https://img.shields.io/badge/%E0%B8%94%E0%B8%B2%E0%B8%A7%E0%B8%99%E0%B9%8C%E0%B9%82%E0%B8%AB%E0%B8%A5%E0%B8%94-APK%20(v0.2.17)-2962FF?style=for-the-badge&logo=android&logoColor=white" alt="ดาวน์โหลด APK" />
   </a>
 </p>
 
@@ -35,19 +35,21 @@
 
 สำหรับผู้ใช้งานทั่วไป สามารถกดดาวน์โหลดไฟล์ `.apk` ไปติดตั้งในโทรศัพท์มือถือ Android ได้ทันที:
 
-* 📱 **[ดาวน์โหลด RideLink-Thai-v0.2.16.apk](https://github.com/maxplane-KKR/RideLink-Thai/releases/download/v0.2.16/RideLink-Thai-v0.2.16.apk)** สำหรับ Android 10 ขึ้นไป
+* 📱 **[ดาวน์โหลด RideLink-Thai-v0.2.17.apk](https://github.com/maxplane-KKR/RideLink-Thai/releases/download/v0.2.17/RideLink-Thai-v0.2.17.apk)** สำหรับ Android 10 ขึ้นไป
 * 📦 **[ดูรายการเวอร์ชันทั้งหมด (GitHub Releases)](https://github.com/maxplane-KKR/RideLink-Thai/releases)**
 * 🌐 **[เว็บไซต์พรีวิวหน้าปัดสดและอุปกรณ์ OBD2 ที่แนะนำ](https://ridelink-th.pages.dev/)**
 
-### สิ่งที่ปรับปรุงในรุ่น `v0.2.16` (`versionCode 20`)
+### สิ่งที่ปรับปรุงในรุ่น `v0.2.17` (`versionCode 21`)
 
-* รองรับ QR แบบ Wi-Fi Direct ที่มี MAC แต่ไม่มี SSID หรือรหัสผ่าน ซึ่งพบใน Zontes 350 บางรุ่น ใช้ได้กับ QR รูปแบบนี้ที่บันทึกไว้แล้ว การแสดงภาพบนรถจริงยังรอทดสอบ
-* รายงานแสดงเหตุหยุดเมื่อแอปรู้เหตุ แยกช่วงสแตนด์บายหลังปิดรอบ และล้างสถานะ Head Unit เมื่อจบเซสชัน
-* ผู้ใช้ 0.2.15 เปิด RideLink ขณะออนไลน์และไม่ได้ฉายภาพเพื่อให้แอปตรวจรุ่นใหม่ แอปเว้น 24 ชั่วโมงหลังตรวจสำเร็จ ผู้ใช้ Android 13 ขึ้นไปต้องอนุญาตการแจ้งเตือน
+* จัดหน้าแรกเป็นปุ่ม 3D สองแถว คงรูปไอคอนและข้อความไทย–อังกฤษไว้ในบรรทัดเดียว
+* เลือกวิธีเชื่อมต่อจาก QR จับคู่ที่รองรับและใช้ QR ที่บันทึกไว้เมื่อต่อรถเดิม
+* แสดงขั้นตอนเปิด Head Unit พร้อมปุ่มตั้งค่า Android Auto และเช็กสถานะที่หน้าแรก
+* บันทึกจุดจอดจากตำแหน่งมือถือ เปิดเส้นทางเดินกลับ หรือแชร์จุดจอดได้จากแอป
+* ดูตัวอย่างหน้าปัดที่เลือกไว้ในแท็บจอรถ TFT
 
-SHA-256: `ba05eaf4b51f0894adf86d233c426239a9722405c54d2f9c32c8f462eed9f903`
+SHA-256 ของ APK `11b821235e9c454beeec4b38744b1e0359aede36f44cb2056855b867a6017f12`
 
-**การอัปเดต** ผู้ใช้รุ่น `0.2.11` ถึง `0.2.15` ติดตั้งทับได้ด้วยลายเซ็นเดิม ส่วนรุ่น `0.2.9` ต้องถอนก่อนติดตั้งเพราะใช้ลายเซ็นต่างกัน การถอนอาจลบข้อมูลและการตั้งค่าในแอป
+**การอัปเดต** รุ่น 0.2.11 ถึง 0.2.16 ที่ใช้ลายเซ็นเดิมติดตั้งทับได้ รุ่น 0.2.9 ใช้ลายเซ็นต่างกันและต้องถอนก่อนติดตั้ง การถอนอาจลบข้อมูลและการตั้งค่าในแอป
 
 ---
 

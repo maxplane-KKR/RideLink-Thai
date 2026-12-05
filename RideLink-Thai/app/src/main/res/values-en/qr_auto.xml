@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qr_pairing_required">Scan a pairing QR from the bike display before connecting.</string>
+    <string name="qr_pairing_unsupported">Use a supported Carbit, EasyConn, MotoPlay, or MotoFun pairing QR from the bike display.</string>
+</resources>

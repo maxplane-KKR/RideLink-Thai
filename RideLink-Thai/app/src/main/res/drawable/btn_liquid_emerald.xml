@@ -2,24 +2,30 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_enabled="false">
         <shape>
-            <corners android:radius="16dp" />
-            <solid android:color="#222B39" />
-            <stroke android:width="1dp" android:color="#46556B" />
+            <solid android:color="#252934" />
+            <stroke android:width="1dp" android:color="#373D4A" />
+            <corners android:radius="15dp" />
         </shape>
     </item>
     <item android:state_pressed="true">
         <layer-list>
             <item>
                 <shape>
-                    <corners android:radius="16dp" />
-                    <solid android:color="#043427" />
+                    <solid android:color="#113F34" />
+                    <corners android:radius="15dp" />
                 </shape>
             </item>
-            <item android:bottom="1dp" android:top="3dp">
+            <item android:top="3dp" android:bottom="1dp">
                 <shape>
-                    <corners android:radius="16dp" />
-                    <gradient android:angle="270" android:startColor="#07503D" android:endColor="#07503D" />
-                    <stroke android:width="1dp" android:color="#4AAF90" />
+                    <solid android:color="#438D71" />
+                    <corners android:radius="15dp" />
+                </shape>
+            </item>
+            <item android:top="4dp" android:bottom="1dp"
+                android:left="1dp" android:right="1dp">
+                <shape>
+                    <solid android:color="#185844" />
+                    <corners android:radius="14dp" />
                 </shape>
             </item>
         </layer-list>
@@ -28,15 +34,22 @@
         <layer-list>
             <item>
                 <shape>
-                    <corners android:radius="16dp" />
-                    <solid android:color="#043427" />
+                    <solid android:color="#113F34" />
+                    <corners android:radius="15dp" />
                 </shape>
             </item>
-            <item android:bottom="4dp">
+            <item android:top="0dp" android:bottom="4dp">
                 <shape>
-                    <corners android:radius="16dp" />
-                    <gradient android:angle="270" android:startColor="#0A7958" android:endColor="#07503D" />
-                    <stroke android:width="1dp" android:color="#D2EBFF" />
+                    <solid android:color="#438D71" />
+                    <corners android:radius="15dp" />
+                </shape>
+            </item>
+            <item android:top="1dp" android:bottom="4dp"
+                android:left="1dp" android:right="1dp">
+                <shape>
+                    <solid android:color="#1C6C53" />
+                    <stroke android:width="1dp" android:color="#D2E4FF" />
+                    <corners android:radius="14dp" />
                 </shape>
             </item>
         </layer-list>
@@ -45,15 +58,21 @@
         <layer-list>
             <item>
                 <shape>
-                    <corners android:radius="16dp" />
-                    <solid android:color="#043427" />
+                    <solid android:color="#113F34" />
+                    <corners android:radius="15dp" />
                 </shape>
             </item>
-            <item android:bottom="4dp">
+            <item android:top="0dp" android:bottom="4dp">
                 <shape>
-                    <corners android:radius="16dp" />
-                    <gradient android:angle="270" android:startColor="#0A7958" android:endColor="#07503D" />
-                    <stroke android:width="1dp" android:color="#4AAF90" />
+                    <solid android:color="#438D71" />
+                    <corners android:radius="15dp" />
+                </shape>
+            </item>
+            <item android:top="1dp" android:bottom="4dp"
+                android:left="1dp" android:right="1dp">
+                <shape>
+                    <solid android:color="#1C6C53" />
+                    <corners android:radius="14dp" />
                 </shape>
             </item>
         </layer-list>

@@ -15,6 +15,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.DynamicDrawableSpan
+import android.text.style.ImageSpan
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
 import android.view.HapticFeedbackConstants
@@ -28,25 +32,26 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
-import android.widget.RelativeLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.doOnLayout
-import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import dev.zanderp.opencfmoto.aa.AaInput
 import dev.zanderp.opencfmoto.aa.AaSelfMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
 
@@ -58,7 +63,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvSavedWifi: TextView
     private lateinit var tvPrivacyToggleBadge: TextView
     private lateinit var tvOnlineBadge: TextView
-    private lateinit var tvHeadunitHeaderStatus: TextView
     private lateinit var statusDot: View
 
     // Dashboard Action Buttons
@@ -111,11 +115,13 @@ class MainActivity : AppCompatActivity() {
 
     // Tab 3 & Tab 4 (TFT Info + Settings + Manual Calibration)
     private lateinit var tvTftStatus: TextView
-    private lateinit var tvAppTagline: TextView
     private lateinit var tvTftSyncStatus: TextView
     private lateinit var tvTftSyncHint: TextView
     private lateinit var btnTftSyncStop: Button
-    private lateinit var tftSyncActionBar: View
+    private lateinit var tftOverviewPanel: View
+    private lateinit var tftPreviewDesign: TextView
+    private lateinit var tftDashboardPreview: ImageView
+    private var tftPreviewJob: Job? = null
     private lateinit var btnTftToggleStudio: Button
     private lateinit var btnTftToggleDetails: Button
     private lateinit var tftStudioContainer: FrameLayout
@@ -156,13 +162,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvTouchYOffset: TextView
     private lateinit var btnTouchYPlus: Button
     private lateinit var btnTouchYReset: Button
-
-    private lateinit var rgProfile: RadioGroup
-    private lateinit var rbProfileAuto: RadioButton
-    private lateinit var rbProfileZontes: RadioButton
-    private lateinit var rbProfileZontesHd: RadioButton
-    private lateinit var rbProfileCfmotoLand: RadioButton
-    private lateinit var rbProfileCfmotoPort: RadioButton
 
     private lateinit var rgFitMode: RadioGroup
     private lateinit var rbFitFill: RadioButton
@@ -222,6 +221,7 @@ class MainActivity : AppCompatActivity() {
         if (result.resultCode == Activity.RESULT_OK) {
             refreshSavedBikeInfo()
             initSettingsState()
+            updateConnectionUI(ConnectionState.phase, ConnectionState.detail)
             startAutoProjection(getString(R.string.scan_auto_start), forceBikeReconnect = true)
         }
     }
@@ -494,6 +494,11 @@ class MainActivity : AppCompatActivity() {
 
     /** Starts [SessionService], which verifies the head unit before joining the bike network. */
     private fun startAutoProjection(toastMsg: String, forceBikeReconnect: Boolean = false) {
+        if (BikeMemory.selected(this)?.qr == null) {
+            updateConnectionUI(ConnectionState.phase, ConnectionState.detail)
+            Toast.makeText(this, R.string.qr_pairing_required, Toast.LENGTH_LONG).show()
+            return
+        }
         val requestedAt = SystemClock.elapsedRealtime()
         if (!headunitSetupComplete) {
             checkServerPort(fromUserClick = true)
@@ -519,13 +524,16 @@ class MainActivity : AppCompatActivity() {
         tvSavedWifi = findViewById(R.id.tvSavedWifi)
         tvPrivacyToggleBadge = findViewById(R.id.tvPrivacyToggleBadge)
         tvOnlineBadge = findViewById(R.id.tvOnlineBadge)
-        tvHeadunitHeaderStatus = findViewById<TextView>(R.id.tvHeadunitHeaderStatus).apply {
-            setOnClickListener { checkServerPort(fromUserClick = true) }
-        }
         statusDot = findViewById(R.id.statusDot)
 
         btnStart = findViewById(R.id.btnStart)
-        btnScanQr = findViewById(R.id.btnScanQr)
+        btnScanQr = findViewById<Button>(R.id.btnScanQr).apply {
+            setConnectionLabel(R.string.scan_change_bike, R.drawable.ic_qr_vector)
+        }
+        findViewById<Button>(R.id.btnDemoParking)
+            .setConnectionLabel(R.string.demo_parked_bike, R.drawable.ic_map_vector)
+        findViewById<Button>(R.id.btnConnectionIssueReport)
+            .setConnectionLabel(R.string.connection_report_action, R.drawable.ic_display_vector, R.string.tft_issue_title)
 
         mainScrollView = findViewById(R.id.mainScrollView)
         layoutAaViewportContainer = findViewById(R.id.layoutAaViewportContainer)
@@ -564,16 +572,20 @@ class MainActivity : AppCompatActivity() {
         paneScreen = findViewById(R.id.paneScreen)
         paneTft = findViewById(R.id.paneTft)
         paneSettings = findViewById(R.id.paneSettings)
+        findViewById<Button>(R.id.btnDemoParking).setOnClickListener {
+            startActivity(Intent(this, ParkedBikeActivity::class.java))
+        }
         findViewById<Button>(R.id.btnAppLanguage).setOnClickListener { changeAppLanguage() }
         findViewById<Button>(R.id.btnOpenGear).setOnClickListener { openGearWebsite() }
 
         // Tab 3 & Tab 4 Views
         tvTftStatus = findViewById(R.id.tvTftStatus)
-        tvAppTagline = findViewById(R.id.tvAppTagline)
         tvTftSyncStatus = findViewById(R.id.tvTftSyncStatus)
         tvTftSyncHint = findViewById(R.id.tvTftSyncHint)
         btnTftSyncStop = findViewById(R.id.btnTftSyncStop)
-        tftSyncActionBar = findViewById(R.id.tftSyncActionBar)
+        tftOverviewPanel = findViewById(R.id.tftOverviewPanel)
+        tftPreviewDesign = findViewById(R.id.tvTftPreviewDesign)
+        tftDashboardPreview = findViewById(R.id.ivTftDashboardPreview)
         btnTftToggleStudio = findViewById(R.id.btnTftToggleStudio)
         btnTftToggleDetails = findViewById(R.id.btnTftToggleDetails)
         tftStudioContainer = findViewById(R.id.tftStudioContainer)
@@ -615,12 +627,6 @@ class MainActivity : AppCompatActivity() {
         btnTouchYPlus = findViewById(R.id.btnTouchYPlus)
         btnTouchYReset = findViewById(R.id.btnTouchYReset)
 
-        rgProfile = findViewById(R.id.rgProfile)
-        rbProfileAuto = findViewById(R.id.rbProfileAuto)
-        rbProfileZontes = findViewById(R.id.rbProfileZontes)
-        rbProfileZontesHd = findViewById(R.id.rbProfileZontesHd)
-        rbProfileCfmotoLand = findViewById(R.id.rbProfileCfmotoLand)
-        rbProfileCfmotoPort = findViewById(R.id.rbProfileCfmotoPort)
 
         rgFitMode = findViewById(R.id.rgFitMode)
         rbFitFill = findViewById(R.id.rbFitFill)
@@ -651,6 +657,7 @@ class MainActivity : AppCompatActivity() {
         }
         btnTftToggleStudio.setOnClickListener {
             setTftStudioOpen(false)
+            mainScrollView.smoothScrollTo(0, 0)
         }
         findViewById<Button>(R.id.btnTftChangeDashboard).setOnClickListener { button ->
             button.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -693,17 +700,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        btnScanQr.setOnClickListener { launchBikeScanner() }
-
+        btnScanQr.setOnClickListener { button ->
+            button.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            launchBikeScanner()
+        }
+        tvServerStatus.setOnClickListener { btnCheckServer.performClick() }
         btnCheckServer.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             requestHeadunitCheck()
         }
         btnOpenAaSettings.setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            openAndroidAutoSettings()
-        }
-        tvServerStatus.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             openAndroidAutoSettings()
         }
@@ -752,9 +758,13 @@ class MainActivity : AppCompatActivity() {
             projecting = SessionService.isProjectionRequested,
             phase = ConnectionState.phase,
         )
-        when (toggle.command) {
-            SessionStartPolicy.ToggleCommand.STOP_SESSION -> stopProjection(view)
-            SessionStartPolicy.ToggleCommand.START_CONNECT -> startProjection(view)
+        if (toggle.command == SessionStartPolicy.ToggleCommand.STOP_SESSION) {
+            stopProjection(view)
+        } else if (BikeMemory.selected(this)?.qr == null) {
+            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            launchBikeScanner()
+        } else {
+            startProjection(view)
         }
     }
 
@@ -865,43 +875,7 @@ class MainActivity : AppCompatActivity() {
             refreshTouchOffsetUi()
         }
 
-        // 5. Bike Profile Override
-        rgProfile.setOnCheckedChangeListener { _, checkedId ->
-            if (suppressSettingsCallbacks) return@setOnCheckedChangeListener
-            when (checkedId) {
-                R.id.rbProfileZontes -> {
-                    ProfilePrefs.set(this, ProfileOverride.ZONTES_5INCH)
-                    BikeProfileHolder.profileOverride = ProfileOverride.ZONTES_5INCH
-                    BikeProfileHolder.active = ZontesProfile
-                }
-                R.id.rbProfileZontesHd -> {
-                    ProfilePrefs.set(this, ProfileOverride.ZONTES_HD)
-                    BikeProfileHolder.profileOverride = ProfileOverride.ZONTES_HD
-                    BikeProfileHolder.active = ZontesHdProfile
-                }
-                R.id.rbProfileCfmotoLand -> {
-                    ProfilePrefs.set(this, ProfileOverride.CFDL26_LAND)
-                    BikeProfileHolder.profileOverride = ProfileOverride.CFDL26_LAND
-                    BikeProfileHolder.active = Cfdl26LandscapeProfile
-                }
-                R.id.rbProfileCfmotoPort -> {
-                    ProfilePrefs.set(this, ProfileOverride.CFDL26_PORT)
-                    BikeProfileHolder.profileOverride = ProfileOverride.CFDL26_PORT
-                    BikeProfileHolder.active = Cfdl26PortraitProfile
-                }
-                else -> {
-                    ProfilePrefs.set(this, ProfileOverride.AUTO)
-                    BikeProfileHolder.profileOverride = ProfileOverride.AUTO
-                    val savedQr = BikeMemory.selected(this)?.qr
-                    BikeProfileHolder.active = BikeProfiles.selectByQr(savedQr, this)
-                }
-            }
-            BikeProfileHolder.aaVideoOverride = VideoPrefs.resolutionOverride(this, BikeProfileHolder.active)
-            refreshCalibrationUiReadouts()
-            updateTftStatusText()
-        }
-
-        // 6. Live Fit Mode Update
+        // 5. Live Fit Mode Update
         rgFitMode.setOnCheckedChangeListener { _, checkedId ->
             if (suppressSettingsCallbacks) return@setOnCheckedChangeListener
             val fit = when (checkedId) {
@@ -1424,13 +1398,14 @@ class MainActivity : AppCompatActivity() {
     private fun updateConnectionUI(phase: Phase, detail: ConnectionState.Detail) {
         val label = getString(phase.labelRes)
         tvStatusTitle.text = label
-        val savedSsid = BikeMemory.selected(this)?.qr?.ssid
+        val savedQr = BikeMemory.selected(this)?.qr
+        val savedSsid = savedQr?.ssid
         val masked = AutoConnectPrefs.isPrivacyMasked(this)
         val cleanDetail = ProjectionHarness.sanitizeStatusText(detail.resolve(this), savedSsid, masked)
-        tvStatusDesc.text = if (cleanDetail.isNotBlank()) {
-            cleanDetail
-        } else {
-            getString(R.string.connect_instructions)
+        tvStatusDesc.text = when {
+            savedQr == null && !SessionService.isProjectionRequested -> getString(R.string.qr_pairing_required)
+            cleanDetail.isNotBlank() -> cleanDetail
+            else -> getString(R.string.connect_instructions)
         }
 
         if (phase == Phase.STREAMING || phase == Phase.AA_VIDEO_LIVE) {
@@ -1455,25 +1430,65 @@ class MainActivity : AppCompatActivity() {
         if (tftDetailsContainer.visibility == View.VISIBLE) updateTftStatusText()
     }
 
+    private fun Button.setConnectionLabel(
+        @StringRes label: Int,
+        @DrawableRes iconRes: Int,
+        @StringRes description: Int = label,
+    ) {
+        val caption = context.getText(label)
+        val icon = ContextCompat.getDrawable(context, iconRes)?.mutate()
+        text = if (icon == null) caption else {
+            val iconSize = (20 * resources.displayMetrics.density).roundToInt()
+            icon.setBounds(0, 0, iconSize, iconSize)
+            icon.setTint(currentTextColor)
+            SpannableString("\uFFFC\u00A0\u00A0$caption").apply {
+                setSpan(ImageSpan(icon, DynamicDrawableSpan.ALIGN_CENTER), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        contentDescription = context.getText(description)
+    }
+
     private fun updatePrimaryToggleUi(phase: Phase) {
         val toggle = SessionStartPolicy.evaluateToggleControl(
             running = SessionService.isRunning,
             projecting = SessionService.isProjectionRequested,
             phase = phase,
         )
-        btnStart.setText(toggle.textRes)
-        btnStart.setBackgroundResource(toggle.backgroundRes)
-        btnStart.setCompoundDrawablesRelativeWithIntrinsicBounds(toggle.iconRes, 0, 0, 0)
-        btnFullAaStart?.let { btn ->
-            val stopMode = toggle.command == SessionStartPolicy.ToggleCommand.STOP_SESSION
-            btn.setText(if (stopMode) R.string.disconnect else R.string.full_live_start)
-            btn.setBackgroundResource(if (stopMode) R.drawable.btn_liquid_ruby else R.drawable.btn_liquid_emerald)
+        val stopMode = toggle.command == SessionStartPolicy.ToggleCommand.STOP_SESSION
+        val scanFirst = !stopMode && BikeMemory.selected(this)?.qr == null
+        val background = if (scanFirst) R.drawable.btn_liquid_sapphire else toggle.backgroundRes
+        val label = when {
+            scanFirst -> R.string.scan_bike_qr
+            stopMode -> toggle.textRes
+            else -> R.string.connect_saved_bike
+        }
+        btnStart.setBackgroundResource(when {
+            stopMode -> R.drawable.rl_native_red
+            scanFirst -> R.drawable.rl_native_blue
+            else -> R.drawable.rl_native_green
+        })
+        btnStart.setConnectionLabel(label, if (scanFirst) R.drawable.ic_qr_vector else toggle.iconRes)
+        btnScanQr.visibility = if (scanFirst) View.GONE else View.VISIBLE
+        btnFullAaStart?.apply {
+            setText(when {
+                scanFirst -> R.string.scan_bike_qr
+                stopMode -> toggle.textRes
+                else -> R.string.full_live_start
+            })
+            setBackgroundResource(background)
         }
     }
 
     private fun updateTftSyncUi(phase: Phase, hasSavedBikeWifi: Boolean, detail: String) {
         val judgment = ProjectionHarness.evaluateTftSyncUi(phase, SessionService.isProjectionRequested, hasSavedBikeWifi)
         tvTftSyncStatus.setText(judgment.statusRes)
+        val statusColor = when {
+            judgment.statusRes == R.string.conn_error -> R.color.ruby_bright
+            judgment.statusRes == R.string.tft_sync_sending -> R.color.green_neon
+            judgment.canStop -> R.color.cyan_neon
+            else -> R.color.text_primary
+        }
+        tvTftSyncStatus.setTextColor(ContextCompat.getColor(this, statusColor))
         tvTftSyncHint.text = detail.takeIf {
             it.isNotBlank() && (judgment.statusRes == R.string.conn_error || phase == Phase.RECONNECTING && judgment.canStop)
         } ?: getString(judgment.hintRes)
@@ -1484,25 +1499,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshSavedBikeInfo() {
         val bike = BikeMemory.selected(this)
+        val qr = bike?.qr
+        layoutSavedBikeBar.visibility = if (qr == null) View.GONE else View.VISIBLE
+        if (bike == null || qr == null) return
+
         val masked = AutoConnectPrefs.isPrivacyMasked(this)
-        if (bike != null) {
-            val qr = bike.qr
-            tvSavedBike.text = ProjectionHarness.maskIdentifier(bike.name, masked)
-            if (masked) {
-                tvSavedWifi.text = getString(R.string.saved_wifi_masked, ProjectionHarness.maskIdentifier(qr?.ssid, masked = true))
-                tvPrivacyToggleBadge.text = getString(R.string.reveal_details)
-                tvPrivacyToggleBadge.setTextColor(ContextCompat.getColor(this, R.color.cyan_neon))
-            } else {
-                val ssidFull = qr?.ssid ?: getString(R.string.unspecified)
-                tvSavedWifi.text = "Wi-Fi SSID: $ssidFull"
-                tvPrivacyToggleBadge.text = getString(R.string.hide_details)
-                tvPrivacyToggleBadge.setTextColor(ContextCompat.getColor(this, R.color.amber_accent))
-            }
-        } else {
-            tvSavedBike.text = getString(R.string.no_saved_bike)
-            tvSavedWifi.text = getString(R.string.save_bike_hint)
-            tvPrivacyToggleBadge.text = getString(R.string.scan_qr)
+        tvSavedBike.text = ProjectionHarness.maskIdentifier(bike.name, masked)
+        if (masked) {
+            tvSavedWifi.text = getString(R.string.saved_wifi_masked, ProjectionHarness.maskIdentifier(qr.ssid, masked = true))
+            tvPrivacyToggleBadge.setText(R.string.reveal_details)
             tvPrivacyToggleBadge.setTextColor(ContextCompat.getColor(this, R.color.cyan_neon))
+        } else {
+            tvSavedWifi.text = getString(R.string.saved_wifi_visible, qr.ssid.ifBlank { getString(R.string.unspecified) })
+            tvPrivacyToggleBadge.setText(R.string.hide_details)
+            tvPrivacyToggleBadge.setTextColor(ContextCompat.getColor(this, R.color.amber_accent))
         }
     }
 
@@ -1546,8 +1556,6 @@ class MainActivity : AppCompatActivity() {
         val serverText = getString(status.textRes)
         tvServerStatus.text = serverText
         tvServerStatus.setTextColor(serverStatusColor(status.level))
-        tvHeadunitHeaderStatus.setText(header.textRes)
-        tvHeadunitHeaderStatus.setTextColor(serverStatusColor(header.level))
         if (!fromUserClick || headunitLive) return
         if (!headunitSetupComplete && !androidAutoLive) {
             if (recoveryMessage == null) {
@@ -1617,38 +1625,9 @@ class MainActivity : AppCompatActivity() {
     private fun initSettingsState() {
         suppressSettingsCallbacks = true
         try {
-            val currentProfile = ProfilePrefs.get(this)
-            val savedQr = BikeMemory.selected(this)?.qr
-            when (currentProfile) {
-                ProfileOverride.ZONTES_5INCH -> {
-                    rbProfileZontes.isChecked = true
-                    BikeProfileHolder.profileOverride = ProfileOverride.ZONTES_5INCH
-                    BikeProfileHolder.active = ZontesProfile
-                }
-                ProfileOverride.ZONTES_HD -> {
-                    rbProfileZontesHd.isChecked = true
-                    BikeProfileHolder.profileOverride = ProfileOverride.ZONTES_HD
-                    BikeProfileHolder.active = ZontesHdProfile
-                }
-                ProfileOverride.CFDL26_LAND -> {
-                    rbProfileCfmotoLand.isChecked = true
-                    BikeProfileHolder.profileOverride = ProfileOverride.CFDL26_LAND
-                    BikeProfileHolder.active = Cfdl26LandscapeProfile
-                }
-                ProfileOverride.CFDL26_PORT -> {
-                    rbProfileCfmotoPort.isChecked = true
-                    BikeProfileHolder.profileOverride = ProfileOverride.CFDL26_PORT
-                    BikeProfileHolder.active = Cfdl26PortraitProfile
-                }
-                else -> {
-                    rbProfileAuto.isChecked = true
-                    BikeProfileHolder.profileOverride = ProfileOverride.AUTO
-                    BikeProfileHolder.active = BikeProfiles.selectByQr(savedQr, this)
-                }
-            }
-
-            BikeProfileHolder.aaDpiOverride = VideoPrefs.dpiOverride(this)
+            BikeProfileHolder.active = BikeProfiles.selectByQr(BikeMemory.selected(this)?.qr, this)
             BikeProfileHolder.aaVideoOverride = VideoPrefs.resolutionOverride(this, BikeProfileHolder.active)
+            BikeProfileHolder.aaDpiOverride = VideoPrefs.dpiOverride(this)
 
             when (VideoPrefs.resolution(this)) {
                 ResolutionMode.LANDSCAPE_SD -> rbRes800x480.isChecked = true
@@ -1697,12 +1676,32 @@ class MainActivity : AppCompatActivity() {
         tvTouchYOffset.text = label
     }
 
+    private fun refreshTftDashboardPreview() {
+        val settings = getSharedPreferences("tft_studio", MODE_PRIVATE).readLiveDashboardSettings()
+        val noDataLabel = getString(R.string.ridescreen_live_no_vehicle_data)
+        tftPreviewDesign.text = settings.design.label
+        tftPreviewJob?.cancel()
+        tftPreviewJob = lifecycleScope.launch {
+            val photo = withContext(Dispatchers.IO) {
+                DashboardPhotoStore.photoForPreview(applicationContext, settings.design)
+            }
+            val preview = withContext(Dispatchers.Default) {
+                SelectedDashboardRenderer.render(
+                    SelectedDashboardLayout.WIDTH.toInt(),
+                    SelectedDashboardLayout.HEIGHT.toInt(),
+                    LiveDashboardData(), settings, noDataLabel, standalone = true, photo = photo,
+                )
+            }
+            tftDashboardPreview.setImageBitmap(preview)
+        }
+    }
+
     private fun setTftStudioOpen(open: Boolean) {
+        val wasOpen = tftStudioContainer.visibility == View.VISIBLE
         if (open && !::tftStudio.isInitialized) {
             tftStudio = LiveDashboardStudio(
                 activity = this,
                 onFactoryRestore = ::restoreTftFactory,
-                onChooseBikeModel = ::chooseThaiBikeModel,
                 onToggleLiveDashboard = ::toggleRideScreenDashboard,
                 onChooseObd = ::chooseLiveObd,
                 onTestObd = { if (!LiveObd.startTest(this)) chooseLiveObd() },
@@ -1712,8 +1711,11 @@ class MainActivity : AppCompatActivity() {
         }
         if (open) tftStudio.setLiveActive(RideScreenLiveDashboard.active)
         if (!open) LiveObd.cancelTest(this)
+        tftOverviewPanel.visibility = if (open) View.GONE else View.VISIBLE
         tftStudioContainer.visibility = if (open) View.VISIBLE else View.GONE
         btnTftToggleStudio.visibility = tftStudioContainer.visibility
+        if (open) tftPreviewJob?.cancel()
+        else if (wasOpen && activeTabIndex == 2) refreshTftDashboardPreview()
     }
 
     @SuppressLint("MissingPermission")
@@ -1746,29 +1748,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
         dialog.show()
-    }
-
-    private fun chooseThaiBikeModel() {
-        val raw = BikeMemory.lastRaw(this)
-        if (raw.isNullOrBlank()) {
-            Toast.makeText(this, R.string.ridescreen_choose_bike_first, Toast.LENGTH_LONG).show()
-            return
-        }
-        val models = ThaiZontesModel.entries
-        val labels = arrayOf(getString(R.string.ridescreen_model_auto)) + models.map { it.label }
-        val current = ThaiZontesModelPrefs.selected(this, raw)
-        val selected = current?.let { models.indexOf(it) + 1 } ?: 0
-        AlertDialog.Builder(this)
-            .setTitle(R.string.ridescreen_choose_bike)
-            .setSingleChoiceItems(labels, selected) { dialog, index ->
-                ThaiZontesModelPrefs.set(this, raw, models.getOrNull(index - 1))
-                dialog.dismiss()
-                val notice = if (ProfilePrefs.get(this) == ProfileOverride.AUTO) R.string.ridescreen_model_next_connection
-                    else R.string.ridescreen_model_manual_override
-                Toast.makeText(this, notice, Toast.LENGTH_LONG).show()
-            }
-            .setNegativeButton(R.string.tft_cancel, null)
-            .show()
     }
 
     private fun toggleRideScreenDashboard() {
@@ -1828,8 +1807,12 @@ class MainActivity : AppCompatActivity() {
     private fun setTftDetailsOpen(open: Boolean) {
         if (open) updateTftStatusText()
         tftDetailsContainer.visibility = if (open) View.VISIBLE else View.GONE
-        btnTftToggleDetails.setText(if (open) R.string.tft_close_details else R.string.tft_open_details)
-        btnTftToggleDetails.setBackgroundResource(if (open) R.drawable.btn_liquid_amber else R.drawable.btn_liquid_sapphire)
+        btnTftToggleDetails.apply {
+            setText(if (open) R.string.tft_close_details else R.string.tft_open_details)
+            val padding = Rect(paddingStart, paddingTop, paddingEnd, paddingBottom)
+            setBackgroundResource(if (open) R.drawable.rl_native_blue else R.drawable.rl_native_neutral)
+            setPaddingRelative(padding.left, padding.top, padding.right, padding.bottom)
+        }
     }
 
     private suspend fun buildDiagnosticReportText(): String {
@@ -1944,15 +1927,12 @@ class MainActivity : AppCompatActivity() {
         panes.forEachIndexed { i, pane ->
             pane.visibility = if (i == index) View.VISIBLE else View.GONE
         }
-        val showTft = index == 2
-        tvAppTagline.setText(if (showTft) R.string.tft_tab_tagline else R.string.app_tagline)
-        tftSyncActionBar.visibility = if (showTft) View.VISIBLE else View.GONE
-        mainScrollView.updateLayoutParams<RelativeLayout.LayoutParams> {
-            addRule(RelativeLayout.ABOVE, if (showTft) R.id.tftSyncActionBar else R.id.bottomDockContainer)
-        }
-        if (showTft) {
+        if (index == 2) {
             updateTftStatusText()
             updateConnectionUI(ConnectionState.phase, ConnectionState.detail)
+            if (tftOverviewPanel.visibility == View.VISIBLE) refreshTftDashboardPreview()
+        } else {
+            tftPreviewJob?.cancel()
         }
 
         val tabs = listOf(tabDashboard, tabScreen, tabTft, tabSettings)
@@ -1963,15 +1943,12 @@ class MainActivity : AppCompatActivity() {
         val inactiveColor = ContextCompat.getColor(this, R.color.text_secondary)
 
         tabs.forEachIndexed { i, tab ->
-            if (i == index) {
-                tab.setBackgroundResource(R.drawable.dock_pill_active)
-                icons[i].setColorFilter(activeColor)
-                texts[i].setTextColor(ContextCompat.getColor(this, R.color.text_primary))
-            } else {
-                tab.setBackgroundResource(R.drawable.btn_liquid_pill)
-                icons[i].setColorFilter(inactiveColor)
-                texts[i].setTextColor(inactiveColor)
-            }
+            val selected = i == index
+            tab.isSelected = selected
+            tab.setBackgroundResource(if (selected) R.drawable.rl_glass_badge else 0)
+            icons[i].setColorFilter(if (selected) activeColor else inactiveColor)
+            texts[i].setTextColor(if (selected) activeColor else inactiveColor)
+            texts[i].setTypeface(null, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
 
         // Reset scroll to top cleanly when switching tabs & hand off live OpenGL preview surface

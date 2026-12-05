@@ -2,7 +2,7 @@
 <resources>
     <string name="app_tagline">Wireless Android Auto for motorcycle TFT displays</string>
     <string name="badge_ready">● Ready</string>
-    <string name="connect_instructions">Open the QR menu on your bike to connect automatically, or tap Start connection below.</string>
+    <string name="connect_instructions">Open pairing on the bike display, then connect to your saved bike.</string>
     <string name="disconnect">Disconnect</string>
     <string name="headunit_stop_all">Stop all</string>
     <string name="saved_bike_label">Saved bike:</string>
@@ -19,14 +19,14 @@
     <string name="aa_voice_permission_denied">Allow microphone access to use voice commands in the AA tab.</string>
     <string name="aa_home">Home</string>
     <string name="aa_back">Back</string>
-    <string name="headunit_setup">Android Auto head unit setup</string>
+    <string name="headunit_setup">How to start the head unit server</string>
     <string name="headunit_important">Important · Start the server</string>
     <string name="headunit_initial">⚠ Head unit server is not running (:5277)</string>
     <string name="check_status">Check status</string>
     <string name="headunit_step_open">Tap Open Android Auto settings below.</string>
-    <string name="headunit_step_version">Scroll to the bottom and tap Version 10 times.</string>
+    <string name="headunit_step_version">First time only: tap Version 10 times and confirm developer mode.</string>
     <string name="headunit_step_start">Tap the three-dot menu, choose Start head unit server, then return here.</string>
-    <string name="aa_settings_open">Open Android Auto settings</string>
+    <string name="aa_settings_open">Android Auto settings</string>
     <string name="full_live_view">Live touch display</string>
     <string name="full_live_waiting">Waiting for the live stream. Tap Start Android Auto to begin.</string>
     <string name="full_live_start">Start Android Auto</string>
@@ -66,13 +66,7 @@
     <string name="touch_initial">-24 px (up)</string>
     <string name="touch_down">▼ Down</string>
     <string name="touch_reset">Reset to default (-24 px)</string>
-    <string name="bike_profile_title">Bike and display profile</string>
-    <string name="bike_profile_description">Choose a profile that matches your bike display for the correct aspect ratio and DPI.</string>
-    <string name="bike_profile_auto">Auto-detect from bike display</string>
-    <string name="bike_profile_zontes">Zontes 5-inch (150X / 350D / 310 · 800×480 @ 135 DPI)</string>
-    <string name="bike_profile_zontes_hd">Zontes 6.75–7-inch (368G / 368E / 350E / 703F · HD)</string>
-    <string name="bike_profile_cfmoto_land">CFMoto 450MT / 800MT / 450SR (landscape)</string>
-    <string name="bike_profile_cfmoto_port">CFMoto 1000 MT-X (portrait, 720×1280)</string>
+    <string name="pref_profile_morini_soft_ap">Moto Morini / Alltrhike (Carbit/EasyConn)</string>
     <string name="screen_fit_title">Screen fit</string>
     <string name="screen_fit_fill">Fill</string>
     <string name="screen_fit_contain">Fit</string>
@@ -207,4 +201,9 @@
     <string name="conn_detail_link_lost">Connection to the bike display was lost.</string>
     <string name="conn_detail_attempt">Reconnection attempt %1$d</string>
     <string name="bike_screen_dimensions">Bike display (%1$d×%2$d)</string>
+    <string name="demo_parked_bike">Parked bike</string>
+    <string name="connect_saved_bike">Reconnect bike</string>
+    <string name="scan_change_bike">Switch bike via QR</string>
+    <string name="connection_report_action">Report issue</string>
+    <string name="saved_wifi_visible">Wi-Fi SSID: %1$s</string>
 </resources>

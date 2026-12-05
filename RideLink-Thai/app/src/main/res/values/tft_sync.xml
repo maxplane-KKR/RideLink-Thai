@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="th">
-    <string name="tft_tab_title">หน้าปัดสดและการเชื่อมต่อ</string>
+    <item type="id" name="btnTftLiveToggle" />
+    <item type="id" name="btnTftDashboardPhoto" />
+    <item type="id" name="btnTftLiveStyle" />
+    <item type="id" name="btnTftLiveTheme" />
+    <item type="id" name="btnTftLiveFields" />
+    <item type="id" name="btnTftLiveScale" />
+    <item type="id" name="btnTftObdChoose" />
+    <item type="id" name="btnTftObdTest" />
+    <item type="id" name="btnTftLiveReturn" />
+    <item type="id" name="btnTftCustomizeGroup" />
+    <item type="id" name="btnTftVehicleGroup" />
+    <string name="tft_tab_title">จอรถ</string>
+    <string name="tft_preview_caption">ตัวอย่างหน้าปัด โดยไม่มีข้อมูลจากรถ</string>
+    <string name="tft_connection_heading">สถานะการเชื่อมต่อ</string>
     <string name="tft_tab_tagline">เลือกและปรับแต่งหน้าปัด TFT</string>
     <string name="tft_sync_setup">ตั้งค่ารถครั้งแรก</string>
     <string name="tft_sync_dashboard_hint">เริ่มเชื่อมรถจากแท็บแดชบอร์ด</string>
@@ -62,4 +75,18 @@
     <string name="tft_issue_stage_time">%1$s · %2$d มิลลิวินาทีหลังเริ่มเชื่อม</string>
     <string name="tft_log_auto_info">กด «คัดลอกข้อความแจ้งปัญหา» เพื่อนำไปวางแจ้งปัญหาได้ทันที (ซ่อนรหัสผ่าน Wi-Fi ให้อัตโนมัติแล้ว)</string>
     <string name="tft_log_io_error">เปิดหรือบันทึกประวัติไม่สำเร็จ</string>
+    <style name="RideLinkTftCompactButton" parent="Widget.AppCompat.Button">
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingHorizontal">12dp</item>
+        <item name="android:paddingVertical">4dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">13sp</item>
+    </style>
 </resources>

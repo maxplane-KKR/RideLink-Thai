@@ -8,12 +8,12 @@ class LiveDashboardButtonStateTest {
         val stopped = LiveDashboardButtonState.forActive(false)
         assertEquals(R.string.ridescreen_live_open, stopped.action)
         assertEquals(R.string.ridescreen_live_status_off, stopped.status)
-        assertEquals(R.drawable.btn_liquid_emerald, stopped.background)
+        assertEquals(R.drawable.rl_native_green, stopped.background)
 
         val active = LiveDashboardButtonState.forActive(true)
         assertEquals(R.string.ridescreen_live_close, active.action)
         assertEquals(R.string.ridescreen_live_status_on, active.status)
-        assertEquals(R.drawable.btn_liquid_sapphire, active.background)
+        assertEquals(R.drawable.rl_native_blue, active.background)
 
         assertEquals(stopped, LiveDashboardButtonState.forActive(false))
     }

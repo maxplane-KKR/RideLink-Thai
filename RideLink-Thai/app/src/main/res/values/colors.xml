@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Background & Glass -->
-    <color name="bg_deep_dark">#040711</color>
+    <color name="bg_deep_dark">#111319</color>
     <color name="glass_card_bg">#18141F32</color>
     <color name="glass_card_inner">#30FFFFFF</color>
     <color name="glass_border">#28FFFFFF</color>
     <color name="glass_border_highlight">#60FFFFFF</color>
 
-    <!-- Gemstone Gradients / Accents -->
+    <!-- Accents -->
     <color name="emerald_bright">#34D399</color>
     <color name="emerald_mid">#10B981</color>
     <color name="emerald_deep">#059669</color>

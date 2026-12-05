@@ -156,14 +156,18 @@ object BikeProfiles {
         LegacyCfdl16Profile,
     )
 
-    /** Authoritative selection from CLIENT_INFO (during the PXC handshake). Ties resolve to the
-     *  first profile in [all] (Nk800 / landscape-first) — see the note there. Honour Setup's
-     *  [BikeProfileHolder.profileOverride] when set. */
+    private val cfmotoQrProfiles = setOf(
+        Nk800Profile, Cfdl26NkTouchProfile, ClC450Profile, Cfdl26LandscapeProfile,
+        Cfdl26PortraitProfile, LegacyCfdl16Profile, Cfdl16MotoPlayLandscapeProfile,
+    )
+
+    internal fun recognizesPairingModel(modelId: String?, channel: String?): Boolean =
+        ThaiZontesModels.is150X(modelId) || ThaiZontesModels.is150X(channel) ||
+            ThaiZontesModels.byQrModelId(modelId) != null || ThaiZontesModels.byQrModelId(channel) != null ||
+            all.any { it.matchesModelId(modelId.orEmpty()) }
+
+    /** Authoritative selection from CLIENT_INFO. Ties resolve to the first profile in [all]. */
     fun select(info: JSONObject, log: (String) -> Unit): BikeProfile {
-        BikeProfileHolder.profileOverride.resolve()?.let {
-            log("[profile] manual override → ${it.name}")
-            return it
-        }
         val channel = info.optString("channel")
         if (ThaiZontesModels.is150X(channel)) return ZontesProfile
         if (ThaiZontesModels.byQrModelId(channel)?.motoPlayBaseline == true) {
@@ -180,9 +184,7 @@ object BikeProfiles {
      * When [context] is set, a previously learned panel size can override the guess (2nd connect).
      */
     fun selectByQr(qr: QrData?, context: android.content.Context? = null): BikeProfile {
-        BikeProfileHolder.profileOverride.resolve()?.let { return it }
-        val selected = context?.let { ThaiZontesModelPrefs.selected(it) }
-        val hint = ThaiZontesModels.hintForQr(qr, selected)
+        val hint = ThaiZontesModels.hintForQr(qr, null)
         val base = if (hint?.motoPlayBaseline == true) Cfdl16MotoPlayLandscapeProfile else selectByQrGuess(qr)
         if (context == null || qr == null) return base
         val panel = ThaiZontesModels.preferMeasured(DashMemory.get(context, qr.ssid), hint) ?: return base
@@ -198,30 +200,30 @@ object BikeProfiles {
     private fun selectByQrGuess(qr: QrData?): BikeProfile {
         if (qr == null) return legacy
         if (ThaiZontesModels.is150X(qr.modelId) || ThaiZontesModels.is150X(qr.channel)) return ZontesProfile
-        // Zontes large 6.75"-7" HD screens (368G, 368E, 368D, 350E, 703F)
-        if (qr.ssid.contains("368", ignoreCase = true) ||
-            qr.ssid.contains("350E", ignoreCase = true) ||
-            qr.ssid.contains("703", ignoreCase = true) ||
-            qr.modelId in setOf("368G", "368E", "368D", "350E", "703F", "703RR", "368")
-        ) {
+        val matches = all.filter { it.matchesModelId(qr.modelId.orEmpty()) }
+        val isMoriniSsid = qr.ssid.startsWith("MLN_", ignoreCase = true) ||
+            (qr.ssid.startsWith("ML", ignoreCase = true) && qr.modelId in setOf("21333", "00297"))
+        // Digits in a generated Wi-Fi name are weaker than a recognized brand or QR model ID.
+        val knownOtherBrand = isMoriniSsid || MoriniMlSoftApProfile in matches ||
+            qr.ssid.startsWith("CFMOTO", ignoreCase = true) ||
+            qr.name?.startsWith("CFMOTO", ignoreCase = true) == true ||
+            matches.any { it in cfmotoQrProfiles }
+        val zontesHdName = !knownOtherBrand && (qr.ssid.contains("368", ignoreCase = true) ||
+            qr.ssid.contains("350E", ignoreCase = true) || qr.ssid.contains("703", ignoreCase = true))
+        if (zontesHdName || qr.modelId in setOf("368G", "368E", "368D", "350E", "703F", "703RR", "368")) {
             return ZontesHdProfile
         }
         // Zontes 5" models (150X, 150D, 150M, 150SC, 350D, 350M, 310 series, 350T) + 16-hex Carbit SSID (e.g. A004DC0D30888555)
         if (qr.ssid.startsWith("ZT", ignoreCase = true) ||
             qr.ssid.contains("ZONTES", ignoreCase = true) ||
-            ProjectionHarness.isZontesCarbitHexSsid(qr.ssid) ||
+            (!knownOtherBrand && ProjectionHarness.isZontesCarbitHexSsid(qr.ssid)) ||
             qr.modelId in setOf("21340", "48406", "ZONTES", "ZT150X", "150X", "350D", "350M", "310T", "310X") ||
             qr.channel == "21340"
         ) {
             return ZontesProfile
         }
         // Morini SoftAP / Alltrhike family — SSID MLN_* / ML*_ before generic modelId ties.
-        if (qr.ssid.startsWith("MLN_", ignoreCase = true) ||
-            qr.ssid.startsWith("ML", ignoreCase = true) && qr.modelId in setOf("21333", "00297")
-        ) {
-            return MoriniMlSoftApProfile
-        }
-        val matches = all.filter { it.matchesModelId(qr.modelId ?: "") }
+        if (isMoriniSsid) return MoriniMlSoftApProfile
         if (matches.isEmpty()) return legacy
         if (matches.size == 1) return matches[0]
 
@@ -281,12 +283,6 @@ object BikeProfileHolder {
      * [AppSettings.forceTouch]. Mutually exclusive with [forceNonTouch].
      */
     @Volatile var forceTouch: Boolean = false
-
-    /**
-     * Setup ▸ bike profile override. Synced from [ProfilePrefs]; [ProfileOverride.AUTO] means
-     * score from QR / CLIENT_INFO as usual.
-     */
-    @Volatile var profileOverride: ProfileOverride = ProfileOverride.AUTO
 
     /** The effective Android Auto video spec: the user override if set, else the active profile's. */
     val aaVideo: AaVideoSpec

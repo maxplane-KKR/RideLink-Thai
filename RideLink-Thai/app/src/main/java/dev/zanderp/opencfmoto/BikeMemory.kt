@@ -9,7 +9,7 @@ import org.json.JSONObject
  * (an absolute path to an image imported into the app's private storage).
  */
 data class SavedBike(val raw: String, val name: String, val photoPath: String? = null) {
-    val qr: QrData? get() = QrData.parse(raw)
+    val qr: QrData? get() = QrData.parseSupportedPairing(raw)
 }
 
 /**

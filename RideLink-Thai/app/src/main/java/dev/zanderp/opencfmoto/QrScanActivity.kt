@@ -257,7 +257,7 @@ class QrScanActivity : AppCompatActivity() {
                         }
 
                         val raw = barcode.rawValue ?: barcode.displayValue ?: continue
-                        val parsed = QrData.parse(raw)
+                        val parsed = QrData.parseSupportedPairing(raw)
                         if (parsed != null && !isScanned) {
                             isScanned = true
                             triggerHapticSuccess()
@@ -275,9 +275,8 @@ class QrScanActivity : AppCompatActivity() {
                             }
                             break
                         } else if (!isScanned) {
-                            val hint = QrData.parseFailureHint(raw)?.let(::getString)
                             runOnUiThread {
-                                tvScanStatus.text = hint ?: getString(R.string.qr_wrong_code)
+                                tvScanStatus.setText(R.string.qr_pairing_unsupported)
                             }
                         }
                     }

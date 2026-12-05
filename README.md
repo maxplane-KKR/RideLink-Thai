@@ -11,10 +11,10 @@
 
 <p align="center">
   <a href="https://github.com/maxplane-KKR/RideLink-Thai/releases/latest">
-    <img src="https://img.shields.io/badge/Latest%20Release-v0.2.16-00C853?style=for-the-badge&logo=github&logoColor=white" alt="Latest Release" />
+    <img src="https://img.shields.io/badge/Latest%20Release-v0.2.17-00C853?style=for-the-badge&logo=github&logoColor=white" alt="Latest Release" />
   </a>
-  <a href="https://github.com/maxplane-KKR/RideLink-Thai/releases/download/v0.2.16/RideLink-Thai-v0.2.16.apk">
-    <img src="https://img.shields.io/badge/Download-APK%20(v0.2.16)-2962FF?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
+  <a href="https://github.com/maxplane-KKR/RideLink-Thai/releases/download/v0.2.17/RideLink-Thai-v0.2.17.apk">
+    <img src="https://img.shields.io/badge/Download-APK%20(v0.2.17)-2962FF?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
   </a>
 </p>
 
@@ -36,19 +36,21 @@
 
 Download the pre-compiled Android package (`.apk`) directly to your phone:
 
-* 📱 **[Download RideLink-Thai-v0.2.16.apk](https://github.com/maxplane-KKR/RideLink-Thai/releases/download/v0.2.16/RideLink-Thai-v0.2.16.apk)** — Android 10 or later
+* 📱 **[Download RideLink-Thai-v0.2.17.apk](https://github.com/maxplane-KKR/RideLink-Thai/releases/download/v0.2.17/RideLink-Thai-v0.2.17.apk)** — Android 10 or later
 * 📦 **[All Release Versions on GitHub Releases](https://github.com/maxplane-KKR/RideLink-Thai/releases)**
 * 🌐 **[Interactive Preview & Recommended OBD2 Adapters](https://ridelink-th.pages.dev/en/)**
 
-### What's new in `v0.2.16` (`versionCode 20`)
+### What's new in `v0.2.17` (`versionCode 21`)
 
-* Supports Wi-Fi Direct QR codes with a MAC address and no SSID or password, as seen on some Zontes 350 dashboards. The fix also applies to saved QR codes of this type. Projection on the affected dashboards still needs an on-bike test.
-* Connection reports record the stop reason when available, close the attempt before standby, and clear the Head Unit status when the session ends.
-* To check for the update from 0.2.15, open RideLink while online and with projection stopped. RideLink waits 24 hours after a successful check. Allow notifications on Android 13 and later.
+* Organizes dashboard actions in two rows of 3D buttons with single-line Thai and English labels.
+* Selects the connection method from a supported pairing QR code and reuses the saved QR when reconnecting.
+* Shows the Head Unit guide on the dashboard with Android Auto settings and a status check.
+* Saves the parking spot from the phone's location and opens walking directions or the share sheet.
+* Previews the selected dashboard in the Bike TFT tab.
 
-SHA-256: `ba05eaf4b51f0894adf86d233c426239a9722405c54d2f9c32c8f462eed9f903`
+APK SHA-256 `11b821235e9c454beeec4b38744b1e0359aede36f44cb2056855b867a6017f12`
 
-**Updating.** Users on `0.2.11` through `0.2.15` can install `0.2.16` directly over the existing app with the same signing key. Users on `0.2.9` must uninstall the old version first because it used a different signing key. Uninstalling may remove app data and settings.
+**Updating.** Install over versions 0.2.11 through 0.2.16 signed with the same key. Version 0.2.9 used a different key and requires uninstalling before installation. Uninstalling may remove app data and settings.
 
 ---
 

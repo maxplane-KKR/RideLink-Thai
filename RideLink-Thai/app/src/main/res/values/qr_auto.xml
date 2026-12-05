@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qr_pairing_required">สแกน QR จับคู่จากหน้าจอรถก่อนเริ่มเชื่อมต่อ</string>
+    <string name="qr_pairing_unsupported">ใช้ QR จับคู่ Carbit, EasyConn, MotoPlay หรือ MotoFun ที่รองรับจากหน้าจอรถ</string>
+</resources>

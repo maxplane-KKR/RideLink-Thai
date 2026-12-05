@@ -489,20 +489,6 @@ class EasyConnProber(
             }
 
             if (!everConnected) {
-                // Kove / Thinkerride SoftAP: neither EasyConn nor Yunmo — log open ports once for RE.
-                val savedQr = BikeMemory.lastQr(context)
-                if (!waitingNotified && running &&
-                    PxcLinkSupervisor.shouldRunThinkerrideScan(
-                        BikeProfileHolder.active,
-                        savedQr?.ssid,
-                        savedQr?.modelId,
-                    )
-                ) {
-                    EasyConnDiscovery.scanThinkerridePorts(
-                        bikeIp, network, myIp, ::openOnBikeNetwork, log, isRunning = { running && !probed },
-                    )
-                }
-
                 val bindErr = BikeWifi.testBikeSocketBind(context)
                 if (BikeWifi.isVpnBindBlocked(context, bindErr)) {
                     log("!! VPN kill-switch blocked bike bind after probe failure: ${bindErr?.message}")
@@ -544,9 +530,6 @@ class EasyConnProber(
             }
         }
     }
-
-    /** Try MOTOMORINI Yunmo TCP after EasyConn discovery fails. */
-    private fun tryYunmoFallback(bikeIp: Inet4Address, network: Network?): Boolean { return false }
 
     /** Phone→bike probe. cmd 0x70000010 + JSON; expect 0x70000011 {"status":true}. */
     private fun probeTarget(
@@ -729,16 +712,13 @@ class EasyConnProber(
                     framesSent = 0   // so the first frame after reconnect re-signals STREAMING
                     lastFrameAt = 0L
 
-                    // Fast path for reconnect — classic wake → NSD → Yunmo SoftAP :8200.
+                    // Fast path for reconnect — classic wake → NSD.
                     probeTarget(bi, BIKE_PROBE_PORT, mi, network, attempts = 2, connectTimeoutMs = 1_500)
                     if (!probed && running && liveConns.get() == 0) {
                         val ep = EasyConnDiscovery.discoverNsd(
                             context, log, network = network, isCancelled = { !running || liveConns.get() > 0 },
                         )
                         if (ep != null) probeTarget(ep.host, ep.port, mi, network, attempts = 2, connectTimeoutMs = 1_500)
-                    }
-                    if (!probed && running && liveConns.get() == 0) {
-                        tryYunmoFallback(bi, network)
                     }
                     // Give the dash a moment to connect back before deciding to try again.
                     try { Thread.sleep(2500) } catch (_: InterruptedException) { return@thread }

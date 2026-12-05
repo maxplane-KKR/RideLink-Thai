@@ -43,6 +43,69 @@ data class QrData(
         get() = (action and 128) != 0 || (ssid.isBlank() && !mac.isNullOrBlank())
 
     companion object {
+        /** Decode only QR formats for which the app has a projection transport. */
+        fun parseSupportedPairing(raw: String): QrData? {
+            val code = raw.trim()
+            val address = try {
+                java.net.URI(code.substringBefore('?').substringBefore('#'))
+            } catch (_: java.net.URISyntaxException) {
+                return null
+            }
+            val host = address.host?.lowercase() ?: return null
+            if (address.scheme?.lowercase() !in setOf("http", "https") || address.userInfo != null) return null
+            if (hostMatches(host, "thinkerride.com") ||
+                host.split('.').any { it == "yunmo" } ||
+                address.path.orEmpty().split('/').any { it.equals("yunmo", ignoreCase = true) }
+            ) return null
+
+            if (hostMatches(host, "motomorini.com")) {
+                val qr = parseMotoMorini(code) ?: return null
+                val model = qr.modelId.orEmpty()
+                // A MotoFun QR must identify a Carbit/EasyConn dash; Yunmo-only dashes use another backend.
+                val knownCarbit = MoriniMlSoftApProfile.matchesModelId(model) ||
+                    (model.isEmpty() && qr.ssid.startsWith("MLN_", ignoreCase = true))
+                return qr.takeIf { knownCarbit && usableWifiCredentials(qr.ssid, qr.pwd) }
+            }
+
+            val fields = queryParams(code, requireUnique = true)
+            if (fields.isEmpty() || fields["ssid"]?.startsWith("CQKY_", ignoreCase = true) == true) return null
+            val declaredAction = fields["action"]?.toIntOrNull()
+            if (fields.containsKey("action") && (declaredAction == null || declaredAction !in 0..255)) return null
+            val qr = parseCarbit(code) ?: return null
+            val officialCarbit = hostMatches(host, "carbit.com.cn")
+            if (!officialCarbit && (host.contains("carbit.com.cn") || host.contains("motomorini.com"))) return null
+            // Preserve older OEM links when they carry the recognizable Carbit fields and a known model.
+            if (!officialCarbit &&
+                (declaredAction == null || !BikeProfiles.recognizesPairingModel(qr.modelId, qr.channel))
+            ) return null
+
+            val hasCredentials = usableWifiCredentials(fields["ssid"].orEmpty().trim(), qr.pwd) &&
+                supportsPersonalPsk(qr.auth)
+            if (qr.requiresP2p) {
+                val peer = BikeMemory.normalizeValidUnicastBssid(fields["mac"])
+                val hasDirectGroup = hasCredentials && DIRECT_GROUP_NAME.matches(qr.ssid)
+                return qr.copy(mac = peer).takeIf { peer != null || hasDirectGroup }
+            }
+            if (hasCredentials && qr.supportsAp) return qr
+            if (hasCredentials && officialCarbit && qr.action == 0) return qr.copy(action = 1)
+            return null
+        }
+
+        private fun hostMatches(host: String, domain: String): Boolean =
+            host == domain || host.endsWith(".$domain")
+
+        private val DIRECT_GROUP_NAME = Regex("^DIRECT-[A-Za-z0-9]{2}.*$")
+
+        private fun supportsPersonalPsk(auth: String?): Boolean =
+            auth.orEmpty().trim().lowercase().replace('_', '-') in setOf(
+                "", "psk", "wpa", "wpa-psk", "wpapsk", "wpa2", "wpa2-psk", "wpa2psk",
+                "wpa/wpa2", "wpa/wpa2-psk", "wpa2/wpa3", "wpa2-psk/wpa3-sae",
+            )
+
+        private fun usableWifiCredentials(ssid: String, password: String): Boolean =
+            ssid.isNotBlank() && ssid.toByteArray(Charsets.UTF_8).size <= 32 &&
+                password.length in 8..63 && password.all { it.code in 32..126 }
+
         fun parse(raw: String): QrData? {
             val trimmed = raw.trim()
             if (trimmed.isEmpty()) return null
@@ -122,7 +185,7 @@ data class QrData(
             val pwd = q["pwd"].orEmpty()
             val phoneHotspot = (action and 128) != 0 || (ssid.isEmpty() && mac != null && q.containsKey("bm"))
             // จอ Wi-Fi Direct บางรุ่นมีแค่ชื่อกับ MAC ใน QR และต้องเข้ากลุ่มผ่าน MAC
-            val directPeer = !phoneHotspot && ssid.isEmpty() && pwd.isEmpty() && mac != null &&
+            val directPeer = !phoneHotspot && pwd.isEmpty() && mac != null &&
                 (action and 8) != 0 && (action and 3) == 0 &&
                 q["wifi"].isNullOrBlank() && q["password"].isNullOrEmpty() && q["pass"].isNullOrEmpty()
             if (ssid.isEmpty() && !phoneHotspot && !directPeer) return null
@@ -164,7 +227,7 @@ data class QrData(
         }
 
         /** Query map from a URL (before `#` fragment). Keys are lower-cased. */
-        private fun queryParams(raw: String): Map<String, String> {
+        private fun queryParams(raw: String, requireUnique: Boolean = false): Map<String, String> {
             val query = raw.substringAfter('?', missingDelimiterValue = "")
                 .substringBefore('#')
             if (query.isEmpty()) return emptyMap()
@@ -175,7 +238,9 @@ data class QrData(
                 val key = if (eq >= 0) part.substring(0, eq) else part
                 val value = if (eq >= 0) part.substring(eq + 1) else ""
                 if (key.isEmpty()) continue
-                out[key.lowercase()] = try {
+                val normalizedKey = key.lowercase()
+                if (requireUnique && out.containsKey(normalizedKey)) return emptyMap()
+                out[normalizedKey] = try {
                     URLDecoder.decode(value, StandardCharsets.UTF_8.name())
                 } catch (_: Exception) {
                     value
